@@ -743,11 +743,11 @@ if (typeof module !== 'undefined') module.exports = Sync;
     return JSON.parse(new TextDecoder().decode(bytes));
   }
   async function longLink(g, pid) {
-    const base = location.href.split('#')[0];
+    const base = location.origin + location.pathname;
     return base + '#d=' + (await encodeGroup(g)) + (pid ? '&p=' + pid : '');
   }
   function shortLink(g, pid) {
-    const base = location.href.split('#')[0];
+    const base = location.origin + location.pathname;
     return base + '#s=' + g.id + '.' + g.sync.topic.replace(/^sestavy-/, '') + '.' + g.sync.key + (pid ? '&p=' + pid : '');
   }
   const shareLink = async (g, pid) => (g.sync && !g.demo ? shortLink(g, pid) : longLink(g, pid));
@@ -861,7 +861,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
       <h2 style="margin-top:0">${afterSave ? (g.sync ? 'Uloženo' : 'Uloženo. Teď pošli odkaz dál') : 'Poslat odkaz ostatním'}</h2>
       ${afterSave && g.sync ? `<p>Ostatní uvidí tvou odpověď živě. Kdo ještě odkaz nemá, tomu ho pošli.</p>`
         : `<p>Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.</p>`}
-      ${g.sync ? `<p class="small muted">Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě. Přenáší se šifrovaně a klíč je jen v tomhle odkazu. Odkaz nikam nezveřejňuj.</p>`
+      ${afterSave && g.sync ? '' : g.sync ? `<p class="small muted">Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě. Přenáší se šifrovaně a klíč je jen v tomhle odkazu. Odkaz nikam nezveřejňuj.</p>`
         : `<p class="small muted">Kdo ho otevře, vybere si své jméno a vyplní anketu. Pak pošle zpátky svůj nový odkaz. Když otevřeš víc odkazů, aplikace odpovědi sloučí. Tahle skupina je jen místní ukázka, živě se nesynchronizuje.</p>`}
       <textarea readonly id="share-link" aria-label="Odkaz ke sdílení" style="min-height:${g.sync && !g.demo ? 64 : 96}px">${h(link)}</textarea>
       ${g.sync && !g.demo ? `<details class="small" style="margin-top:8px"><summary style="cursor:pointer">Záložní dlouhý odkaz s daty</summary>
