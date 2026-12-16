@@ -821,8 +821,9 @@ if (typeof module !== 'undefined') module.exports = Sync;
     const known = p ? Object.keys(p.responses || {}).length : 0;
     const total = p ? p.memberIds.length : 0;
     modal(`
-      <h2 style="margin-top:0">${afterSave ? 'Uloženo. Teď pošli odkaz dál' : 'Poslat odkaz ostatním'}</h2>
-      <p>Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.</p>
+      <h2 style="margin-top:0">${afterSave ? (g.sync ? 'Uloženo' : 'Uloženo. Teď pošli odkaz dál') : 'Poslat odkaz ostatním'}</h2>
+      ${afterSave && g.sync ? `<p>Ostatní uvidí tvou odpověď živě. Kdo ještě odkaz nemá, tomu ho pošli.</p>`
+        : `<p>Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.</p>`}
       ${g.sync ? `<p class="small muted">Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě. Přenáší se šifrovaně a klíč je jen v tomhle odkazu. Odkaz nikam nezveřejňuj.</p>`
         : `<p class="small muted">Kdo ho otevře, vybere si své jméno a vyplní anketu. Pak pošle zpátky svůj nový odkaz. Když otevřeš víc odkazů, aplikace odpovědi sloučí. Tahle skupina je jen místní ukázka, živě se nesynchronizuje.</p>`}
       <textarea readonly id="share-link" aria-label="Odkaz ke sdílení">${h(link)}</textarea>
@@ -845,7 +846,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
   }
   let pendingRender = false;
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox' && a.type !== 'radio')); };
-  function softRender() { if (typing() || $modal.innerHTML) { pendingRender = true; return; } pendingRender = false; render(); }
+  function softRender() { if (typing()) { pendingRender = true; return; } pendingRender = false; render(); }
   document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) softRender(); }, 50));
   Sync.init({
     getGroup: gid => state.groups[gid],
@@ -1114,7 +1115,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
         <textarea data-act="note" placeholder="Třeba: s C bych šel/šla rád/a, ale ne na celý večer.">${h(d.note || '')}</textarea></label>
       </section>
 
-      <div class="sticky-save"><button class="btn" data-act="save-response" data-gid="${g.id}" data-pid="${p.id}">Uložit a poslat odkaz</button>
+      <div class="sticky-save"><button class="btn" data-act="save-response" data-gid="${g.id}" data-pid="${p.id}">${g.sync ? 'Uložit odpověď' : 'Uložit a poslat odkaz'}</button>
         <span class="small muted">${p.responses[me] ? 'Už jsi odpovídal/a. Uložením odpověď přepíšeš.' : ''}</span></div>
     `);
   }
@@ -1207,7 +1208,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
         <button class="btn" data-act="share" data-gid="${g.id}" data-pid="${p.id}">Poslat odkaz ostatním</button></div>`;
       return shell(pollHeader(g, p, 'res') + body);
     }
-    if (missing.length) body += `<div class="notice">Zatím chybí ${missing.map(id => h(memberName(g, id))).join(', ')}. Výsledky počítají jen s těmi, kdo odpověděli, a ještě se mohou změnit. Pokud ti někdo poslal odkaz, otevři ho a odpovědi se sloučí.</div>`;
+    if (missing.length) body += `<div class="notice">Zatím chybí ${missing.map(id => h(memberName(g, id))).join(', ')}. Výsledky počítají jen s těmi, kdo odpověděli, a ještě se mohou změnit.${g.sync ? ' Nové odpovědi se tu objeví samy.' : ' Pokud ti někdo poslal odkaz, otevři ho a odpovědi se sloučí.'}</div>`;
     else body += `<div class="notice good">Odpověděli všichni. Teď je čas si o variantách promluvit.</div>`;
     if (A.relaxed) body += `<div class="notice">Žádná varianta nerespektuje hranice (⛔) všech. Níže jsou ty, které jich překračují nejméně. Bez rozhovoru je neberte, nebo zkuste anketu upravit (třeba povolit, aby někdo zůstal sám).</div>`;
 
