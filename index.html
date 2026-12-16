@@ -187,6 +187,12 @@ table.answers td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-al
 .sync-pill.live{color:var(--good)}
 .sync-pill.connecting i{background:#C98200}
 .sync-pill.error i{background:var(--bad)}
+.top nav{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px}
+.top nav a{margin-left:0}
+.lang-switch{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:var(--paper)}
+.lang-switch button{border:0;background:none;padding:3px 9px;font:700 12.5px/1.4 var(--body);color:var(--muted);cursor:pointer}
+.lang-switch button.on{background:var(--ink);color:#fff}
+@media (max-width:430px){.top nav .nav-groups{display:none}}
 
 </style>
 </head>
@@ -207,12 +213,12 @@ const Engine = (() => {
   const IMPORTANCE = { 0: 0.7, 1: 1, 2: 1.3 };
 
   const SCALE = [
-    { v: 3, e: '💖', t: 'Moc chci', cls: 'r3' },
-    { v: 2, e: '😊', t: 'Rád/a', cls: 'r2' },
-    { v: 1, e: '🙂', t: 'OK', cls: 'r1' },
-    { v: 0, e: '😐', t: 'Jedno', cls: 'r0' },
-    { v: -2, e: '🙁', t: 'Raději ne', cls: 'rm' },
-    { v: VETO, e: '⛔', t: 'Ne', cls: 'rx' },
+    { v: 3, e: '💖', t: 'Moc chci', te: 'Love to', cls: 'r3' },
+    { v: 2, e: '😊', t: 'Rád/a', te: 'Happy to', cls: 'r2' },
+    { v: 1, e: '🙂', t: 'OK', te: 'OK', cls: 'r1' },
+    { v: 0, e: '😐', t: 'Jedno', te: 'Either way', cls: 'r0' },
+    { v: -2, e: '🙁', t: 'Raději ne', te: 'Rather not', cls: 'rm' },
+    { v: VETO, e: '⛔', t: 'Ne', te: 'No', cls: 'rx' },
   ];
   const scaleOf = v => SCALE.find(s => s.v === v);
 
@@ -360,21 +366,27 @@ const Engine = (() => {
   const METRICS = [
     { id: 'balanced', icon: '⚖️', name: 'Vyvážená', rec: true,
       why: 'Váží celkovou radost, ale silně trestá, když by někdo vyšel skoro naprázdno. Nezáleží na tom, jak štědře kdo hodnotí. Pokud už máte historii, dá mírnou přednost tomu, kdo poslední dobou ustupoval.',
+      en: { name: 'Balanced', why: 'Values total happiness but strongly penalises anyone coming away with almost nothing. It does not depend on how generously people rate. Once you have history, it gently favours whoever has been giving way lately.' },
       score: o => [o.nash] },
     { id: 'leximin', icon: '🛡️', name: 'Nejmenší zklamání',
       why: 'Nejdřív co nejvíc pomůže tomu, kdo by na tom byl nejhůř, pak druhému nejhoršímu a tak dál.',
+      en: { name: 'Least disappointment', why: 'First helps whoever would be worst off as much as possible, then the second worst off, and so on.' },
       score: o => [...o.sorted, o.sum] },
     { id: 'sum', icon: '➕', name: 'Nejvíc radosti dohromady',
       why: 'Sečte spokojenost všech (s ohledem na to, jak moc komu na akci záleží). Pozor: dokáže obětovat jednoho pro radost ostatních.',
+      en: { name: 'Most joy overall', why: 'Adds up everyone’s satisfaction (weighted by how much the plan matters to each person). Careful: it will happily sacrifice one person for the others’ joy.' },
       score: o => [o.wsum, o.min] },
     { id: 'peak', icon: '✨', name: 'Největší nadšení',
       why: 'Hledá co nejsilnější zážitek aspoň pro někoho. Hodí se na výjimečné příležitosti (narozeniny, výročí). Jako pravidlo pro každý týden vede k tomu, že vyhrává nejnadšenější dvojice.',
+      en: { name: 'Peak excitement', why: 'Looks for the strongest experience for at least someone. Good for special occasions (birthdays, anniversaries). As a weekly rule it means the most excited pair always wins.' },
       score: o => [o.max, o.sum] },
     { id: 'consent', icon: '🤝', name: 'Bez námitek',
       why: 'Nejdřív vybírá varianty, kde nikdo nedostane nic, co označil „Raději ne“, potom ty, kde je co nejvíc lidí aspoň „OK“. Vychází z principu souhlasu: dost dobré pro teď, dost bezpečné na vyzkoušení.',
+      en: { name: 'No objections', why: 'First picks options where nobody gets something they marked “Rather not”, then those where the most people are at least “OK”. Based on consent decision-making: good enough for now, safe enough to try.' },
       score: o => [o.noObj, o.okCnt, o.min, o.sum] },
     { id: 'time', icon: '⏳', name: 'Spravedlivá v čase', needsHistory: true,
       why: 'Počítá spokojenost včetně minulých uskutečněných plánů (starší blednou) a pomáhá tomu, kdo na tom dlouhodobě vychází nejhůř.',
+      en: { name: 'Fair over time', why: 'Counts satisfaction including past plans you actually did (older ones fade) and helps whoever has come off worst in the long run.' },
       score: o => [...o.sortedCum, o.nash] },
   ];
 
@@ -688,14 +700,33 @@ if (typeof module !== 'undefined') module.exports = Sync;
 
 </script>
 <script>
-/* Sestavy – uživatelské rozhraní */
+/* Sestavy – uživatelské rozhraní (CS / EN) */
 (() => {
   const E = Engine;
   const LS = 'sestavy.v1';
+  const LS_LANG = 'sestavy.lang';
   const COLORS = ['#D6336C', '#0F8A7E', '#C98200', '#3B6FD8', '#8A4FD8', '#C2541B', '#2F7D32', '#A23E8C'];
   const BLOCK_TINTS = ['#4536D1', '#0F8A7E', '#C98200', '#D6336C'];
   const $app = document.getElementById('app');
   const $modal = document.getElementById('modal');
+
+  /* ---------- jazyk ----------
+     Výchozí jazyk podle nastavení prohlížeče/systému (navigator.languages):
+     čeština nebo slovenština => CS, jinak EN. Ruční volba se pamatuje. */
+  function detectLang() {
+    try { const s = localStorage.getItem(LS_LANG); if (s === 'cs' || s === 'en') return s; } catch (e) {}
+    const langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+    return langs.some(l => /^(cs|sk)\b/i.test(l)) ? 'cs' : 'en';
+  }
+  let lang = detectLang();
+  const L = (cs, en) => (lang === 'en' ? en : cs);
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = L('Sestavy: kdo s kým, aby to bylo fér', 'Sestavy: who with whom, fairly');
+  }
+  const scaleT = s => (lang === 'en' ? s.te : s.t);
+  const mName = m => (lang === 'en' ? m.en.name : m.name);
+  const mWhy = m => (lang === 'en' ? m.en.why : m.why);
 
   /* ---------- úložiště ---------- */
   function load() {
@@ -711,9 +742,10 @@ if (typeof module !== 'undefined') module.exports = Sync;
   const uid = (p = '') => p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   const clone = o => JSON.parse(JSON.stringify(o));
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const pct = s => Math.round(s * 100) + ' %';
+  const pct = s => Math.round(s * 100) + (lang === 'en' ? '%' : ' %');
+  const q = s => L(`„${s}“`, `“${s}”`);
 
-  /* ---------- kódování odkazů (bez serveru) ---------- */
+  /* ---------- kódování odkazů ---------- */
   function b64e(bytes) {
     let s = '';
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -742,23 +774,20 @@ if (typeof module !== 'undefined') module.exports = Sync;
     }
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-  async function longLink(g, pid) {
+  /* Sdílí se vždy odkaz s daty: funguje hned a bez ohledu na relay.
+     Obsahuje i klíč pro živou synchronizaci, takže se člověk rovnou připojí. */
+  async function shareLink(g, pid) {
     const base = location.origin + location.pathname;
     return base + '#d=' + (await encodeGroup(g)) + (pid ? '&p=' + pid : '');
   }
-  function shortLink(g, pid) {
-    const base = location.origin + location.pathname;
-    return base + '#s=' + g.id + '.' + g.sync.topic.replace(/^sestavy-/, '') + '.' + g.sync.key + (pid ? '&p=' + pid : '');
-  }
-  const shareLink = async (g, pid) => (g.sync && !g.demo ? shortLink(g, pid) : longLink(g, pid));
 
-  /* Krátký odkaz: jen skupina, kanál a klíč. Data dorazí šifrovaně od ostatních. */
+  /* Starší krátké odkazy (#s=) stále otevřeme, data dorazí od ostatních. */
   function joinFromShort(hash) {
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const [gid, topic, key] = (params.get('s') || '').split('.');
-    if (!gid || !topic || !key) throw new Error('Odkaz je neúplný. Zkopíruj ho celý.');
+    if (!gid || !topic || !key) throw new Error(L('Odkaz je neúplný. Zkopíruj ho celý.', 'The link is incomplete. Copy the whole thing.'));
     if (!state.groups[gid]) {
-      state.groups[gid] = { id: gid, name: 'Načítám skupinu…', stub: true, members: [], polls: {}, updatedAt: 0, createdAt: 0,
+      state.groups[gid] = { id: gid, name: '…', stub: true, members: [], polls: {}, updatedAt: 0, createdAt: 0,
         sync: { topic: 'sestavy-' + topic, key, createdAt: 0 } };
       save();
     }
@@ -770,24 +799,25 @@ if (typeof module !== 'undefined') module.exports = Sync;
   async function importFromString(s) {
     if (s.indexOf('#s=') >= 0) return joinFromShort(s.slice(s.indexOf('#s=')));
     const i = s.indexOf('#d=') >= 0 ? s.indexOf('#d=') + 1 : (s.startsWith('d=') ? 0 : -1);
-    if (i < 0) throw new Error('V odkazu nejsou data skupiny. Zkopíruj celý odkaz včetně části za „#d=“.');
+    if (i < 0) throw new Error(L('V odkazu nejsou data skupiny. Zkopíruj celý odkaz včetně části za „#d=“.', 'This link has no group data. Copy the whole link including the part after “#d=”.'));
     const params = new URLSearchParams(s.slice(i));
     const inc = await decodeGroup(params.get('d'));
-    if (!inc || !inc.id || !inc.members) throw new Error('Odkaz je poškozený nebo neúplný.');
+    if (!inc || !inc.id || !inc.members) throw new Error(L('Odkaz je poškozený nebo neúplný.', 'The link is damaged or incomplete.'));
     const { group, report, created } = E.mergeGroup(state.groups[inc.id], inc);
+    if (group.stub && group.members.length) delete group.stub;
     state.groups[inc.id] = group;
     ensureSync(group);
     save();
     Sync.connect(group.id);
     const names = [...new Set(report.responses)].map(id => memberName(group, id));
-    let msg = created ? `Skupina „${group.name}“ je uložená v tomto prohlížeči.` : 'Odkaz načten.';
-    if (!created) msg += names.length ? ` Nové nebo aktualizované odpovědi: ${names.join(', ')}.` : ' Nic nového v něm nebylo.';
+    let msg = created ? L(`Skupina „${group.name}“ je uložená v tomto prohlížeči.`, `Group “${group.name}” is saved in this browser.`) : L('Odkaz načten.', 'Link loaded.');
+    if (!created) msg += names.length ? L(` Nové nebo aktualizované odpovědi: ${names.join(', ')}.`, ` New or updated responses: ${names.join(', ')}.`) : L(' Nic nového v něm nebylo.', ' Nothing new in it.');
     toast(msg);
     const pid = params.get('p');
     return '#/g/' + group.id + (pid && group.polls[pid] ? '/p/' + pid : '');
   }
 
-  /* ---------- pomocníci pro skupiny ---------- */
+  /* ---------- pomocníci ---------- */
   const G = id => state.groups[id];
   const member = (g, id) => g.members.find(m => m.id === id);
   const memberName = (g, id) => (member(g, id) || { name: '?' }).name;
@@ -796,12 +826,13 @@ if (typeof module !== 'undefined') module.exports = Sync;
   const dot = (g, id, cls = '') => { const m = member(g, id) || {}; return `<span class="dot ${cls}" style="background:${m.color || '#888'}" aria-hidden="true">${h(initials(m.name).slice(0, 1))}</span>`; };
   const personChip = (g, id, extra = '') => `<span class="person ${extra}">${dot(g, id, 'sm')}${h(memberName(g, id))}</span>`;
   const polls = g => Object.values(g.polls || {}).filter(p => !p.deleted).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const fmtDate = t => new Date(t).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  const fmtDate = t => new Date(t).toLocaleDateString(L('cs-CZ', 'en-GB'), { day: 'numeric', month: lang === 'en' ? 'short' : 'numeric', year: 'numeric' });
   const others = (ids, self) => ids.filter(x => x !== self);
   const joinNames = (g, ids) => ids.map(id => h(memberName(g, id))).join(' + ');
+  const andList = arr => arr.join(L(' a ', ' and '));
   function coalLabel(g, coal, self, mode) {
     const o = others(coal, self);
-    if (!o.length) return mode === 'one' ? 'nejde' : 'sám/sama';
+    if (!o.length) return mode === 'one' ? L('nejde', 'not going') : L('sám/sama', 'alone');
     return joinNames(g, o);
   }
 
@@ -822,12 +853,12 @@ if (typeof module !== 'undefined') module.exports = Sync;
       const col = BLOCK_TINTS[t++ % BLOCK_TINTS.length];
       b.forEach(id => inEvent.add(id));
       if (b.length > 2) {
-        const pts = b.map(id => pos[id]).sort((p, q) => Math.atan2(p[1] - c, p[0] - c) - Math.atan2(q[1] - c, q[0] - c));
+        const pts = b.map(id => pos[id]).sort((p, q2) => Math.atan2(p[1] - c, p[0] - c) - Math.atan2(q2[1] - c, q2[0] - c));
         shapes += `<polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="${col}" fill-opacity=".13" stroke="none"/>`;
       }
       for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
-        const [p, q] = [pos[b[i]], pos[b[j]]];
-        shapes += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`;
+        const [p, q2] = [pos[b[i]], pos[b[j]]];
+        shapes += `<line x1="${p[0]}" y1="${p[1]}" x2="${q2[0]}" y2="${q2[1]}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`;
       }
     });
     const nodes = ids.map(id => {
@@ -836,7 +867,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
       return `<g opacity="${faded ? .38 : 1}"><circle cx="${x}" cy="${y}" r="16" fill="${m.color || '#888'}" stroke="#fff" stroke-width="3"/>` +
         `<text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="14" fill="#fff">${h(initials(m.name).slice(0, 1))}</text></g>`;
     }).join('');
-    const label = opts.label || 'Diagram sestavy';
+    const label = opts.label || L('Diagram sestavy', 'Line-up diagram');
     return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${h(label)}">${shapes}${nodes}</svg>`;
   }
   const logo = `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><line x1="6" y1="7" x2="20" y2="7" stroke="#4536D1" stroke-width="3"/><line x1="6" y1="7" x2="13" y2="20" stroke="#0F8A7E" stroke-width="3"/><circle cx="6" cy="7" r="4.5" fill="#D6336C"/><circle cx="20" cy="7" r="4.5" fill="#3B6FD8"/><circle cx="13" cy="20" r="4.5" fill="#C98200"/></svg>`;
@@ -857,32 +888,40 @@ if (typeof module !== 'undefined') module.exports = Sync;
     const p = pid && g.polls[pid];
     const known = p ? Object.keys(p.responses || {}).length : 0;
     const total = p ? p.memberIds.length : 0;
+    const live = g.sync && !g.demo;
+    let lead;
+    if (afterSave && live) lead = L('Ostatní uvidí tvou odpověď živě. Kdo ještě odkaz nemá, tomu ho pošli.', 'Others will see your response live. Send the link to anyone who doesn’t have it yet.');
+    else lead = L(`Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.`,
+      `The link contains the whole group and all responses this browser knows${p ? ` (${known} of ${total})` : ''}. Send it to your group chat.`);
+    const note = live
+      ? L('Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě a šifrovaně. Klíč je jen v tomhle odkazu, proto ho nikam nezveřejňuj.',
+        'Sending it once is enough. Whoever opens it picks their name and fills in the poll. Responses and new polls then appear for everyone automatically, live and encrypted. The key is only in this link, so don’t post it publicly.')
+      : L('Kdo ho otevře, vybere si své jméno a vyplní anketu. Pak pošle zpátky svůj nový odkaz a aplikace odpovědi sloučí. Ukázka se živě nesynchronizuje.',
+        'Whoever opens it picks their name and fills in the poll, then sends back their new link and the app merges the responses. The demo does not sync live.');
     modal(`
-      <h2 style="margin-top:0">${afterSave ? (g.sync ? 'Uloženo' : 'Uloženo. Teď pošli odkaz dál') : 'Poslat odkaz ostatním'}</h2>
-      ${afterSave && g.sync ? `<p>Ostatní uvidí tvou odpověď živě. Kdo ještě odkaz nemá, tomu ho pošli.</p>`
-        : `<p>Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.</p>`}
-      ${afterSave && g.sync ? '' : g.sync ? `<p class="small muted">Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě. Přenáší se šifrovaně a klíč je jen v tomhle odkazu. Odkaz nikam nezveřejňuj.</p>`
-        : `<p class="small muted">Kdo ho otevře, vybere si své jméno a vyplní anketu. Pak pošle zpátky svůj nový odkaz. Když otevřeš víc odkazů, aplikace odpovědi sloučí. Tahle skupina je jen místní ukázka, živě se nesynchronizuje.</p>`}
-      <textarea readonly id="share-link" aria-label="Odkaz ke sdílení" style="min-height:${g.sync && !g.demo ? 64 : 96}px">${h(link)}</textarea>
-      ${g.sync && !g.demo ? `<details class="small" style="margin-top:8px"><summary style="cursor:pointer">Záložní dlouhý odkaz s daty</summary>
-        <p class="muted" style="margin-top:6px">Krátký odkaz načte data od ostatních členů. Kdyby nikdo z nich zrovna neměl aplikaci otevřenou nebo by relay nefungoval, pošli tenhle. Obsahuje celou skupinu.</p>
-        <textarea readonly aria-label="Dlouhý odkaz s daty">${h(await longLink(g, pid))}</textarea></details>` : ''}
+      <h2 style="margin-top:0">${afterSave ? (live ? L('Uloženo', 'Saved') : L('Uloženo. Teď pošli odkaz dál', 'Saved. Now pass the link on')) : L('Poslat odkaz ostatním', 'Send link to others')}</h2>
+      <p>${lead}</p>
+      <p class="small muted">${note}</p>
+      <textarea readonly id="share-link" aria-label="${L('Odkaz ke sdílení', 'Link to share')}">${h(link)}</textarea>
       <div class="actions">
-        <button class="btn" data-act="copy-link">Kopírovat odkaz</button>
-        ${navigator.share ? '<button class="btn ghost" data-act="native-share">Sdílet…</button>' : ''}
-        <button class="btn quiet" data-act="close-modal">Zavřít</button>
+        <button class="btn" data-act="copy-link">${L('Kopírovat odkaz', 'Copy link')}</button>
+        ${navigator.share ? `<button class="btn ghost" data-act="native-share">${L('Sdílet…', 'Share…')}</button>` : ''}
+        <button class="btn quiet" data-act="close-modal">${L('Zavřít', 'Close')}</button>
       </div>`);
   }
 
-
   /* ---------- živá synchronizace ---------- */
   function ensureSync(g) { if (g && !g.demo && !g.sync && Sync.supported()) { g.sync = Sync.newSync(); } }
-  const SYNC_TXT = { live: 'Živě propojeno', connecting: 'Připojuji…', error: 'Bez spojení: změny se pošlou, až bude síť', off: '' };
+  const syncTxt = st => ({
+    live: L('Živě propojeno', 'Live'),
+    connecting: L('Připojuji…', 'Connecting…'),
+    error: L('Bez spojení: změny se pošlou, až bude síť', 'Offline: changes will be sent when you’re back online'),
+  }[st] || L('Připojuji…', 'Connecting…'));
   function syncPill(g) {
-    if (g.demo) return '<p class="sync-pill off small">Místní ukázka, nesynchronizuje se</p>';
+    if (g.demo) return `<p class="sync-pill off small">${L('Místní ukázka, nesynchronizuje se', 'Local demo, not synced')}</p>`;
     if (!g.sync) return '';
     const st = Sync.status(g.id);
-    return `<p class="sync-pill ${st} small" id="sync-${g.id}" role="status"><i aria-hidden="true"></i><span>${SYNC_TXT[st] || SYNC_TXT.connecting}</span></p>`;
+    return `<p class="sync-pill ${st} small" id="sync-${g.id}" role="status"><i aria-hidden="true"></i><span>${syncTxt(st)}</span></p>`;
   }
   let pendingRender = false;
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox' && a.type !== 'radio')); };
@@ -893,7 +932,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
     hasData: gid => !!(state.groups[gid] && !state.groups[gid].stub && state.groups[gid].members.length),
     onStatus: (gid, st) => {
       const el = document.getElementById('sync-' + gid);
-      if (el) { el.className = 'sync-pill small ' + st; el.querySelector('span').textContent = SYNC_TXT[st] || ''; }
+      if (el) { el.className = 'sync-pill small ' + st; el.querySelector('span').textContent = syncTxt(st); }
     },
     onIncoming: (gid, partial) => {
       const local = state.groups[gid]; if (!local) return;
@@ -903,27 +942,27 @@ if (typeof module !== 'undefined') module.exports = Sync;
       const wasStub = group.stub;
       if (group.stub && group.members.length) delete group.stub;
       state.groups[gid] = group; save();
-      if (wasStub && !group.stub) toast('Skupina „' + group.name + '“ je načtená.');
+      if (wasStub && !group.stub) toast(L(`Skupina „${group.name}“ je načtená.`, `Group “${group.name}” loaded.`));
       const me = state.me[gid];
       const who = [...new Set(report.responses)].filter(id => id !== me).map(id => memberName(group, id));
-      if (who.length) toast('Nová odpověď: ' + who.join(', '));
-      else if (report.newPolls) toast('Nová anketa ve skupině ' + group.name);
+      if (who.length) toast(L('Nová odpověď: ', 'New response: ') + who.join(', '));
+      else if (report.newPolls) toast(L('Nová anketa ve skupině ', 'New poll in ') + group.name);
       if ((parse()[1] === gid) || !parse().length) softRender();
     },
   });
 
   /* ---------- směrování ---------- */
-  function parse() {
-    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    return parts;
-  }
+  const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const go = hash => { location.hash = hash; };
 
   /* ---------- pohledy ---------- */
-  const shell = (inner, wide) => `
+  const shell = inner => `
     <div class="wrap">
       <header class="top"><a class="brand" href="#/">${logo}Sestavy</a>
-        <nav><a href="#/">Skupiny</a><a href="#/metoda">Jak to počítá</a></nav></header>
+        <nav><a class="nav-groups" href="#/">${L('Skupiny', 'Groups')}</a><a href="#/metoda">${L('Jak to počítá', 'How it works')}</a>
+        <span class="lang-switch" role="group" aria-label="${L('Jazyk', 'Language')}">
+          <button data-act="lang" data-v="cs" class="${lang === 'cs' ? 'on' : ''}" aria-pressed="${lang === 'cs'}" lang="cs">CS</button><button data-act="lang" data-v="en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}" lang="en">EN</button>
+        </span></nav></header>
       ${inner}
     </div>`;
 
@@ -934,59 +973,63 @@ if (typeof module !== 'undefined') module.exports = Sync;
     return shell(`
       <section class="hero">
         <div>
-          <h1>Kdo s kým, aby to bylo fér.</h1>
-          <p>Plánování společných akcí pro polykuly a jiné malé skupiny. Každý ohodnotí sestavy, ve kterých by chtěl být, a aplikace ukáže několik férových variant i s vysvětlením.</p>
+          <h1>${L('Kdo s kým, aby to bylo fér.', 'Who with whom, fairly.')}</h1>
+          <p>${L('Plánování společných akcí pro polykuly a jiné malé skupiny. Každý ohodnotí sestavy, ve kterých by chtěl být, a aplikace ukáže několik férových variant i s vysvětlením.',
+            'Plan get-togethers for polycules and other small groups. Everyone rates the line-ups they’d like to be in, and the app shows several fair options, each explained.')}</p>
           <div class="actions">
-            <a class="btn" href="#/nova">Založit skupinu</a>
-            <button class="btn ghost" data-act="demo">Vyzkoušet na ukázce</button>
+            <a class="btn" href="#/nova">${L('Založit skupinu', 'Create a group')}</a>
+            <button class="btn ghost" data-act="demo">${L('Vyzkoušet na ukázce', 'Try the demo')}</button>
           </div>
         </div>
-        <div class="hero-graph">${graph(fakeG, demoIds, [['x1', 'x4'], ['x2', 'x3']], { size: 170, all: true, label: 'Ukázka: A s D, B s C' })}</div>
+        <div class="hero-graph">${graph(fakeG, demoIds, [['x1', 'x4'], ['x2', 'x3']], { size: 170, all: true, label: L('Ukázka: A s D, B s C', 'Example: A with D, B with C') })}</div>
       </section>
-      ${groups.length ? `<h2>Moje skupiny</h2><div class="panel"><ul class="list">${groups.map(g => {
+      ${groups.length ? `<h2>${L('Moje skupiny', 'My groups')}</h2><div class="panel"><ul class="list">${groups.map(g => {
         const ps = polls(g); const last = ps[0];
-        return `<li><a class="row-link" href="#/g/${g.id}"><div><div class="row-title">${h(g.name)}</div>
-          <div class="row-meta">${activeMembers(g).map(m => h(m.name)).join(', ')}${last ? `. Poslední anketa: ${h(last.title)}` : ''}</div></div>
+        return `<li><a class="row-link" href="#/g/${g.id}"><div><div class="row-title">${h(g.stub ? L('Načítám skupinu…', 'Loading group…') : g.name)}</div>
+          <div class="row-meta">${activeMembers(g).map(m => h(m.name)).join(', ')}${last ? L('. Poslední anketa: ', '. Latest poll: ') + h(last.title) : ''}</div></div>
           <div class="people">${activeMembers(g).slice(0, 6).map(m => dot(g, m.id, 'sm')).join('')}</div></a></li>`;
       }).join('')}</ul></div>` : ''}
       <div class="panel flat">
-        <h3>Dostal/a jsi odkaz?</h3>
-        <p class="small muted">Obvykle stačí odkaz otevřít. Pokud se otevřel jinde, vlož ho sem.</p>
-        <form data-form="import" class="member-input"><input type="url" name="link" placeholder="Vlož odkaz se skupinou" aria-label="Odkaz se skupinou" required><button class="btn">Načíst</button></form>
+        <h3>${L('Dostal/a jsi odkaz?', 'Got a link?')}</h3>
+        <p class="small muted">${L('Obvykle stačí odkaz otevřít. Pokud se otevřel jinde, vlož ho sem.', 'Usually you just open it. If it opened somewhere else, paste it here.')}</p>
+        <form data-form="import" class="member-input"><input type="url" name="link" placeholder="${L('Vlož odkaz se skupinou', 'Paste the group link')}" aria-label="${L('Odkaz se skupinou', 'Group link')}" required><button class="btn">${L('Načíst', 'Load')}</button></form>
       </div>
-      <p class="foot">Bez přihlašování a bez serveru: všechno je uložené jen v tomto prohlížeči a v odkazech, které si pošlete. <a href="#/metoda">Jak aplikace počítá a proč</a></p>
+      <p class="foot">${L('Bez přihlašování a bez vlastního serveru. Data jsou uložená v tomto prohlížeči a mezi členy skupiny se synchronizují šifrovaně.', 'No sign-up and no server of our own. Data lives in this browser and syncs between group members end-to-end encrypted.')} <a href="#/metoda">${L('Jak aplikace počítá a proč', 'How the app decides, and why')}</a></p>
     `);
   }
 
+  const memberRow = i => `<div class="member-input"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span><input type="text" name="m" placeholder="${L('Jméno nebo přezdívka', 'Name or nickname')}" aria-label="${L('Člen', 'Member')} ${i + 1}" ${i < 2 ? 'required' : ''}></div>`;
+
   function viewNewGroup() {
-    const row = i => `<div class="member-input"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span><input type="text" name="m" placeholder="Jméno nebo přezdívka" aria-label="Člen ${i + 1}" ${i < 2 ? 'required' : ''}></div>`;
     return shell(`
-      <a class="crumb" href="#/">← Skupiny</a>
-      <h1>Nová skupina</h1>
-      <p class="muted">Skupina je stálá sestava lidí. Můžete v ní pak zakládat libovolně mnoho anket a sledovat historii. Pro jinou sestavu (třeba jen A + B) si založ další skupinu.</p>
+      <a class="crumb" href="#/">← ${L('Skupiny', 'Groups')}</a>
+      <h1>${L('Nová skupina', 'New group')}</h1>
+      <p class="muted">${L('Skupina je stálá sestava lidí. Můžete v ní pak zakládat libovolně mnoho anket a sledovat historii. Pro jinou sestavu (třeba jen A + B) si založ další skupinu.',
+        'A group is a fixed set of people. You can run as many polls in it as you like and keep a history. For a different set (say just A + B), create another group.')}</p>
       <form data-form="new-group" class="panel">
-        <label class="field"><span>Název skupiny</span><input type="text" name="name" placeholder="Třeba Naše polykula" required></label>
-        <div class="field"><span style="display:block;font-weight:700;margin-bottom:5px">Kdo do ní patří (2–8 lidí, včetně tebe)</span>
-          <div class="member-inputs" id="member-inputs">${[0, 1, 2, 3].map(row).join('')}</div>
-          <button type="button" class="btn quiet sm" data-act="add-member-input">Přidat dalšího</button></div>
-        <div class="actions"><button class="btn">Pokračovat</button></div>
+        <label class="field"><span>${L('Název skupiny', 'Group name')}</span><input type="text" name="name" placeholder="${L('Třeba Naše polykula', 'E.g. Our polycule')}" required></label>
+        <div class="field"><span style="display:block;font-weight:700;margin-bottom:5px">${L('Kdo do ní patří (2–8 lidí, včetně tebe)', 'Who’s in it (2–8 people, including you)')}</span>
+          <div class="member-inputs" id="member-inputs">${[0, 1, 2, 3].map(memberRow).join('')}</div>
+          <button type="button" class="btn quiet sm" data-act="add-member-input">${L('Přidat dalšího', 'Add another')}</button></div>
+        <div class="actions"><button class="btn">${L('Pokračovat', 'Continue')}</button></div>
       </form>`);
   }
 
   function viewLoading(g) {
     return shell(`
-      <h1>Načítám skupinu…</h1>
+      <h1>${L('Načítám skupinu…', 'Loading group…')}</h1>
       ${syncPill(g)}
-      <div class="panel flat"><p>Data skupiny přicházejí šifrovaně od ostatních členů. Obvykle to trvá pár sekund.</p>
-      <p class="small muted">Pokud se do minuty nic neobjeví, nikdo z ostatních teď pravděpodobně nemá aplikaci otevřenou a data na relay už vypršela. Požádej o záložní dlouhý odkaz (najdou ho v okně „Poslat odkaz ostatním“), nebo to zkus později. Odkaz si zatím schovej.</p></div>
-      <div class="actions"><button class="btn danger sm" data-act="delete-group" data-gid="${g.id}">Zrušit</button></div>`);
+      <div class="panel flat"><p>${L('Data skupiny přicházejí šifrovaně od ostatních členů.', 'Group data is arriving, encrypted, from the other members.')}</p>
+      <p class="small muted">${L('Pokud se do minuty nic neobjeví, požádej o nový odkaz. Ten už obsahuje všechna data.', 'If nothing shows up within a minute, ask for a new link. New links contain all the data.')}</p></div>
+      <div class="actions"><button class="btn danger sm" data-act="delete-group" data-gid="${g.id}">${L('Zrušit', 'Cancel')}</button></div>`);
   }
 
   function viewPickMe(g, next) {
     return `
       <div class="panel">
-        <h2 style="margin-top:0">Kdo jsi?</h2>
-        <p class="muted">Vyber své jméno. Tento prohlížeč si ho zapamatuje. Přihlašování tu není, takže počítáme s důvěrou: vyplňuj jen za sebe.</p>
+        <h2 style="margin-top:0">${L('Kdo jsi?', 'Who are you?')}</h2>
+        <p class="muted">${L('Vyber své jméno. Tento prohlížeč si ho zapamatuje. Přihlašování tu není, takže počítáme s důvěrou: vyplňuj jen za sebe.',
+          'Pick your name. This browser will remember it. There’s no sign-in, so it runs on trust: only fill in for yourself.')}</p>
         <div class="pick-grid">${activeMembers(g).map(m => `<button class="pick" data-act="set-me" data-gid="${g.id}" data-mid="${m.id}" data-next="${h(next || '')}">${dot(g, m.id)}${h(m.name)}</button>`).join('')}</div>
       </div>`;
   }
@@ -996,28 +1039,28 @@ if (typeof module !== 'undefined') module.exports = Sync;
     const ps = polls(g);
     const stats = E.groupStats(g);
     return shell(`
-      <a class="crumb" href="#/">← Skupiny</a>
+      <a class="crumb" href="#/">← ${L('Skupiny', 'Groups')}</a>
       <h1>${h(g.name)}</h1>
       ${syncPill(g)}
       <div class="people">${activeMembers(g).map(m => personChip(g, m.id)).join('')}</div>
-      <p class="small muted" style="margin-top:10px">${me ? `Tady jsi ${h(memberName(g, me))}. <button class="linkbtn" data-act="clear-me" data-gid="${g.id}">Nejsem to já</button>` : ''}</p>
+      <p class="small muted" style="margin-top:10px">${me ? `${L('Tady jsi', 'You are')} ${h(memberName(g, me))}. <button class="linkbtn" data-act="clear-me" data-gid="${g.id}">${L('Nejsem to já', 'That’s not me')}</button>` : ''}</p>
       ${!me ? viewPickMe(g, '#/g/' + g.id) : ''}
       <div class="actions">
-        <a class="btn" href="#/g/${g.id}/nova">Nová anketa</a>
-        <button class="btn ghost" data-act="share" data-gid="${g.id}">Poslat odkaz na skupinu</button>
-        <a class="btn quiet" href="#/g/${g.id}/clenove">Upravit členy</a>
+        <a class="btn" href="#/g/${g.id}/nova">${L('Nová anketa', 'New poll')}</a>
+        <button class="btn ghost" data-act="share" data-gid="${g.id}">${L('Poslat odkaz na skupinu', 'Send group link')}</button>
+        <a class="btn quiet" href="#/g/${g.id}/clenove">${L('Upravit členy', 'Edit members')}</a>
       </div>
-      <h2>Ankety</h2>
+      <h2>${L('Ankety', 'Polls')}</h2>
       ${ps.length ? `<div class="panel"><ul class="list">${ps.map(p => {
         const n = Object.keys(p.responses || {}).length;
         const chosen = p.chosen && p.chosen.key;
         return `<li><a class="row-link" href="#/g/${g.id}/p/${p.id}${chosen || n === p.memberIds.length ? '/vysledky' : ''}">
           <div><div class="row-title">${h(p.title)}</div>
-          <div class="row-meta">${p.date ? fmtDate(p.date) + '. ' : ''}${chosen ? 'Uskutečněno: ' + describeKey(g, p, p.chosen.key) : `Odpovědi ${n} z ${p.memberIds.length}`}</div></div>
-          <span class="row-meta">${p.mode === 'one' ? 'Jedna akce' : 'Skupinky'}</span></a></li>`;
-      }).join('')}</ul></div>` : `<div class="panel flat"><p>Zatím tu není žádná anketa. Založ první a pošli odkaz ostatním.</p></div>`}
+          <div class="row-meta">${p.date ? fmtDate(p.date) + '. ' : ''}${chosen ? L('Uskutečněno: ', 'Done: ') + describeKey(g, p, p.chosen.key) : L(`Odpovědi ${n} z ${p.memberIds.length}`, `${n} of ${p.memberIds.length} responses`)}</div></div>
+          <span class="row-meta">${p.mode === 'one' ? L('Jedna akce', 'One event') : L('Skupinky', 'Split')}</span></a></li>`;
+      }).join('')}</ul></div>` : `<div class="panel flat"><p>${L('Zatím tu není žádná anketa. Založ první a pošli odkaz ostatním.', 'No polls yet. Create the first one and send the link to the others.')}</p></div>`}
       ${fairnessPanel(g, stats)}
-      <div class="actions" style="margin-top:30px"><button class="btn danger sm" data-act="delete-group" data-gid="${g.id}">Odstranit skupinu z tohoto prohlížeče</button></div>
+      <div class="actions" style="margin-top:30px"><button class="btn danger sm" data-act="delete-group" data-gid="${g.id}">${L('Odstranit skupinu z tohoto prohlížeče', 'Remove group from this browser')}</button></div>
     `);
   }
 
@@ -1025,39 +1068,43 @@ if (typeof module !== 'undefined') module.exports = Sync;
     const blocks = key.split('|').map(b => b.split('.'));
     if (p.mode === 'one') {
       const ev = blocks.find(b => b.length > 1) || [];
-      return 'jde ' + joinNames(g, ev);
+      return L('jde ', 'going: ') + joinNames(g, ev);
     }
+    const solo = blocks.filter(b => b.length === 1).map(b => h(memberName(g, b[0])));
     return blocks.filter(b => b.length > 1).map(b => joinNames(g, b)).join(', ') +
-      (blocks.some(b => b.length === 1) ? (blocks.some(b => b.length > 1) ? ', ' : '') + blocks.filter(b => b.length === 1).map(b => h(memberName(g, b[0]))).join(', ') + ' zvlášť' : '');
+      (solo.length ? (blocks.some(b => b.length > 1) ? ', ' : '') + solo.join(', ') + L(' zvlášť', ' on their own') : '');
   }
 
   function fairnessPanel(g, stats) {
-    if (!stats.rows.length) return `<h2>Férovost v čase</h2><div class="panel flat"><p class="small">Až u výsledků označíte, co jste opravdu podnikli, objeví se tu přehled, kdo jak často ustupuje. Doporučení pak dá jemnou přednost tomu, kdo poslední dobou vycházel hůř.</p></div>`;
+    const title = `<h2>${L('Férovost v čase', 'Fairness over time')}</h2>`;
+    if (!stats.rows.length) return `${title}<div class="panel flat"><p class="small">${L('Až u výsledků označíte, co jste opravdu podnikli, objeví se tu přehled, kdo jak často ustupuje. Doporučení pak dá jemnou přednost tomu, kdo poslední dobou vycházel hůř.',
+      'Once you mark in the results what you actually did, this shows who tends to give way. The recommendation then gently favours whoever has come off worse lately.')}</p></div>`;
     const ids = Object.keys(stats.per);
     const rows = ids.sort((a, b) => stats.per[a].avg - stats.per[b].avg).map(id => {
       const P = stats.per[id];
       return `<div class="fair-row"><div class="who" style="display:flex;gap:6px;align-items:center">${dot(g, id, 'sm')}${h(memberName(g, id))}</div>
         <div><div class="bar"><i style="width:${Math.round(P.avg * 100)}%;background:${satColor(P.avg)}"></i></div>
-        <div class="small muted">${pct(P.avg)} v průměru, nejméně spokojen/a ${P.leastCount}× z ${P.count}</div></div>
+        <div class="small muted">${L(`${pct(P.avg)} v průměru, nejméně spokojen/a ${P.leastCount}× z ${P.count}`, `${pct(P.avg)} on average, least satisfied ${P.leastCount} of ${P.count} times`)}</div></div>
         <div class="spark" aria-hidden="true">${P.series.slice(-10).map(s => `<i style="height:${Math.max(3, Math.round(s * 22))}px;background:${satColor(s)}"></i>`).join('')}</div></div>`;
     }).join('');
-    return `<h2>Férovost v čase</h2><div class="panel">${rows}
-      <p class="small muted" style="margin-top:10px">Nejde o účetnictví. Novější plány mají větší váhu, starší postupně blednou. Rozdíly jsou důvod si o tom promluvit, ne vyrovnávat skóre.</p></div>`;
+    return `${title}<div class="panel">${rows}
+      <p class="small muted" style="margin-top:10px">${L('Nejde o účetnictví. Novější plány mají větší váhu, starší postupně blednou. Rozdíly jsou důvod si o tom promluvit, ne vyrovnávat skóre.',
+        'This isn’t bookkeeping. Recent plans count more and older ones fade. Differences are a reason to talk, not to settle scores.')}</p></div>`;
   }
 
   function viewMembers(g) {
     return shell(`
       <a class="crumb" href="#/g/${g.id}">← ${h(g.name)}</a>
-      <h1>Členové</h1>
+      <h1>${L('Členové', 'Members')}</h1>
       <form data-form="members" data-gid="${g.id}" class="panel">
-        <label class="field"><span>Název skupiny</span><input type="text" name="name" value="${h(g.name)}" required></label>
+        <label class="field"><span>${L('Název skupiny', 'Group name')}</span><input type="text" name="name" value="${h(g.name)}" required></label>
         <div class="member-inputs" id="member-inputs">${g.members.map(m => `
           <div class="member-input"><span class="dot" style="background:${m.color}"></span>
-          <input type="text" name="m_${m.id}" value="${h(m.name)}" aria-label="Jméno" ${m.removed ? 'disabled' : ''}>
-          <label class="small" style="white-space:nowrap"><input type="checkbox" name="rm_${m.id}" ${m.removed ? 'checked' : ''}> odebrat</label></div>`).join('')}</div>
-        <button type="button" class="btn quiet sm" data-act="add-member-input">Přidat dalšího</button>
-        <p class="small muted" style="margin-top:12px">Změny se projeví v nových anketách. Staré ankety si drží své tehdejší složení, aby historie seděla.</p>
-        <div class="actions"><button class="btn">Uložit</button></div>
+          <input type="text" name="m_${m.id}" value="${h(m.name)}" aria-label="${L('Jméno', 'Name')}" ${m.removed ? 'disabled' : ''}>
+          <label class="small" style="white-space:nowrap"><input type="checkbox" name="rm_${m.id}" ${m.removed ? 'checked' : ''}> ${L('odebrat', 'remove')}</label></div>`).join('')}</div>
+        <button type="button" class="btn quiet sm" data-act="add-member-input">${L('Přidat dalšího', 'Add another')}</button>
+        <p class="small muted" style="margin-top:12px">${L('Změny se projeví v nových anketách. Staré ankety si drží své tehdejší složení, aby historie seděla.', 'Changes apply to new polls. Old polls keep their original members so the history stays accurate.')}</p>
+        <div class="actions"><button class="btn">${L('Uložit', 'Save')}</button></div>
       </form>`);
   }
 
@@ -1066,22 +1113,23 @@ if (typeof module !== 'undefined') module.exports = Sync;
     p = p || { title: '', desc: '', date: '', mode: 'split', allowAlone: true };
     return shell(`
       <a class="crumb" href="#/g/${g.id}">← ${h(g.name)}</a>
-      <h1>${edit ? 'Upravit anketu' : 'Nová anketa'}</h1>
+      <h1>${edit ? L('Upravit anketu', 'Edit poll') : L('Nová anketa', 'New poll')}</h1>
       <form data-form="poll" data-gid="${g.id}" ${edit ? `data-pid="${p.id}"` : ''} class="panel">
-        <label class="field"><span>Co plánujete</span><input type="text" name="title" value="${h(p.title)}" placeholder="Páteční večer, výlet do Krkonoš…" required></label>
-        <label class="field"><span>Kdy (nepovinné)</span><input type="date" name="date" value="${p.date ? new Date(p.date).toISOString().slice(0, 10) : ''}"></label>
-        <label class="field"><span>Poznámka (nepovinné)</span><textarea name="desc" placeholder="Co přesně, kde, omezení…">${h(p.desc)}</textarea></label>
-        <span style="display:block;font-weight:700;margin-bottom:6px">Jaký typ plánu</span>
+        <label class="field"><span>${L('Co plánujete', 'What are you planning')}</span><input type="text" name="title" value="${h(p.title)}" placeholder="${L('Páteční večer, víkend na chatě, spaní na festivalu…', 'Friday night, a weekend away, sleeping at a festival…')}" required></label>
+        <label class="field"><span>${L('Kdy (nepovinné)', 'When (optional)')}</span><input type="date" name="date" value="${p.date ? new Date(p.date).toISOString().slice(0, 10) : ''}"></label>
+        <label class="field"><span>${L('Poznámka (nepovinné)', 'Note (optional)')}</span><textarea name="desc" placeholder="${L('Co přesně, kde, omezení…', 'What exactly, where, constraints…')}">${h(p.desc)}</textarea></label>
+        <span style="display:block;font-weight:700;margin-bottom:6px">${L('Jaký typ plánu', 'Type of plan')}</span>
         <div class="choice-cards">
-          <label class="choice-card"><input type="radio" name="mode" value="split" ${p.mode !== 'one' ? 'checked' : ''}><b>Rozdělení do skupinek</b>
-            <span>Všichni někam patří, souběžně může probíhat víc setkání. Třeba: A s D na rande, B s C doma.</span></label>
-          <label class="choice-card"><input type="radio" name="mode" value="one" ${p.mode === 'one' ? 'checked' : ''}><b>Jedna společná akce</b>
-            <span>Řešíte jen to, kdo půjde. Kdo nejde, nejde nikam. Třeba: koncert, na který se jde jednou.</span></label>
+          <label class="choice-card"><input type="radio" name="mode" value="split" ${p.mode !== 'one' ? 'checked' : ''}><b>${L('Rozdělení do skupinek', 'Split into groups')}</b>
+            <span>${L('Všichni někam patří a souběžně může být víc sestav. Třeba: A s D na rande a B s C doma. Nebo kdo s kým bude spát na chatě, na festivalu či na akci, kde je víc pokojů nebo stanů.',
+              'Everyone ends up somewhere and several line-ups can happen at once. E.g. A and D on a date while B and C stay in. Or who sleeps with whom at a cabin, a festival or an event with several rooms or tents.')}</span></label>
+          <label class="choice-card"><input type="radio" name="mode" value="one" ${p.mode === 'one' ? 'checked' : ''}><b>${L('Jedna společná akce', 'One shared event')}</b>
+            <span>${L('Řešíte jen to, kdo půjde. Kdo nejde, nejde nikam. Třeba: koncert, na který se jde jednou.', 'You only decide who goes. Whoever doesn’t go, doesn’t go anywhere. E.g. a one-off concert.')}</span></label>
         </div>
-        <label class="check"><input type="checkbox" name="allowAlone" ${p.allowAlone !== false ? 'checked' : ''}><span>U skupinek může někdo zůstat sám/sama<br><span class="small muted">Když to vypneš, aplikace se pokusí najít varianty, kde je každý s někým.</span></span></label>
-        ${!edit ? `<p class="small muted">Účastníci: ${activeMembers(g).map(m => h(m.name)).join(', ')}.</p>` : ''}
-        <div class="actions"><button class="btn">${edit ? 'Uložit změny' : 'Založit a vyplnit'}</button>
-        ${edit ? `<button type="button" class="btn danger" data-act="delete-poll" data-gid="${g.id}" data-pid="${p.id}">Smazat anketu</button>` : ''}</div>
+        <label class="check"><input type="checkbox" name="allowAlone" ${p.allowAlone !== false ? 'checked' : ''}><span>${L('U skupinek může někdo zůstat sám/sama', 'In split plans, someone may end up alone')}<br><span class="small muted">${L('Když to vypneš, aplikace se pokusí najít varianty, kde je každý s někým. Hodí se třeba u spaní, když nikdo nemá zůstat na pokoji sám.', 'Turn this off and the app tries to find options where everyone is with someone. Handy for sleeping arrangements where nobody should end up in a room alone.')}</span></span></label>
+        ${!edit ? `<p class="small muted">${L('Účastníci', 'Participants')}: ${activeMembers(g).map(m => h(m.name)).join(', ')}.</p>` : ''}
+        <div class="actions"><button class="btn">${edit ? L('Uložit změny', 'Save changes') : L('Založit a vyplnit', 'Create and fill in')}</button>
+        ${edit ? `<button type="button" class="btn danger" data-act="delete-poll" data-gid="${g.id}" data-pid="${p.id}">${L('Smazat anketu', 'Delete poll')}</button>` : ''}</div>
       </form>`);
   }
 
@@ -1096,7 +1144,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
   function chips(kind, key, current, est) {
     return `<div class="chips" role="group">${E.SCALE.map(s => {
       const on = current === s.v; const isEst = current === undefined && est === s.v;
-      return `<button type="button" class="chip ${s.cls} ${on ? 'on' : ''} ${isEst ? 'est' : ''}" data-act="rate" data-kind="${kind}" data-key="${key}" data-v="${s.v}" aria-pressed="${on}" ${isEst ? 'title="Odhad z hodnocení jednotlivců"' : ''}><span aria-hidden="true">${s.e}</span> ${s.t}</button>`;
+      return `<button type="button" class="chip ${s.cls} ${on ? 'on' : ''} ${isEst ? 'est' : ''}" data-act="rate" data-kind="${kind}" data-key="${key}" data-v="${s.v}" aria-pressed="${on}" ${isEst ? `title="${L('Odhad z hodnocení jednotlivců', 'Estimate from your ratings of individuals')}"` : ''}><span aria-hidden="true">${s.e}</span> ${scaleT(s)}</button>`;
     }).join('')}</div>`;
   }
 
@@ -1108,13 +1156,13 @@ if (typeof module !== 'undefined') module.exports = Sync;
       ${syncPill(g)}
       ${p.date || p.desc ? `<p class="muted">${p.date ? fmtDate(p.date) + '. ' : ''}${h(p.desc || '')}</p>` : ''}
       <div class="people">${p.memberIds.map(id => personChip(g, id, p.responses[id] ? 'done' : 'wait')).join('')}
-        <span class="small muted" style="margin-left:6px">${R.length} z ${p.memberIds.length} odpovědí</span></div>
+        <span class="small muted" style="margin-left:6px">${L(`${R.length} z ${p.memberIds.length} odpovědí`, `${R.length} of ${p.memberIds.length} responses`)}</span></div>
       <div class="actions">
-        <button class="btn ghost sm" data-act="share" data-gid="${g.id}" data-pid="${p.id}">Poslat odkaz ostatním</button>
-        <a class="btn quiet sm" href="#/g/${g.id}/p/${p.id}/upravit">Upravit anketu</a>
+        <button class="btn ghost sm" data-act="share" data-gid="${g.id}" data-pid="${p.id}">${L('Poslat odkaz ostatním', 'Send link to others')}</button>
+        <a class="btn quiet sm" href="#/g/${g.id}/p/${p.id}/upravit">${L('Upravit anketu', 'Edit poll')}</a>
       </div>
-      <nav class="tabs"><a class="tab ${tab === 'fill' ? 'on' : ''}" href="#/g/${g.id}/p/${p.id}">Moje odpověď</a>
-        <a class="tab ${tab === 'res' ? 'on' : ''}" href="#/g/${g.id}/p/${p.id}/vysledky">Výsledky</a></nav>`;
+      <nav class="tabs"><a class="tab ${tab === 'fill' ? 'on' : ''}" href="#/g/${g.id}/p/${p.id}">${L('Moje odpověď', 'My response')}</a>
+        <a class="tab ${tab === 'res' ? 'on' : ''}" href="#/g/${g.id}/p/${p.id}/vysledky">${L('Výsledky', 'Results')}</a></nav>`;
   }
 
   function viewFill(g, p) {
@@ -1122,54 +1170,58 @@ if (typeof module !== 'undefined') module.exports = Sync;
     if (!me || !p.memberIds.includes(me)) return shell(pollHeader(g, p, 'fill') + viewPickMe(g, '#/g/' + g.id + '/p/' + p.id));
     const d = getDraft(p, me);
     const oth = others(p.memberIds, me);
-    const aloneLabel = p.mode === 'one' ? 'Když nepůjdu vůbec' : 'Když budu sám/sama (nebo nikam nepůjdu)';
-    const prev = polls(g).find(q => q.id !== p.id && q.responses && q.responses[me]);
+    const aloneLabel = p.mode === 'one' ? L('Když nepůjdu vůbec', 'If I don’t go at all') : L('Když budu sám/sama (nebo nikam nepůjdu)', 'If I’m on my own (or don’t go anywhere)');
+    const prev = polls(g).find(x => x.id !== p.id && x.responses && x.responses[me]);
     const subsetsBySize = {};
     E.subsets(oth).filter(s => s.length).forEach(s => { (subsetsBySize[s.length] = subsetsBySize[s.length] || []).push(s); });
     const sizes = Object.keys(subsetsBySize).map(Number).sort((a, b) => a - b);
-    const sizeName = k => k + 1 === p.memberIds.length ? 'Všichni spolu' : ({ 1: 'Ve dvou', 2: 'Ve třech', 3: 'Ve čtyřech', 4: 'V pěti', 5: 'V šesti', 6: 'V sedmi' }[k] || `${k + 1} lidé`);
+    const sizeName = k => k + 1 === p.memberIds.length ? L('Všichni spolu', 'Everyone together')
+      : lang === 'en' ? `${k + 1} people` : ({ 1: 'Ve dvou', 2: 'Ve třech', 3: 'Ve čtyřech', 4: 'V pěti', 5: 'V šesti', 6: 'V sedmi' }[k] || `${k + 1} lidé`);
     const many = p.memberIds.length > 4;
     const explicitCount = Object.keys(d.combos || {}).length;
+    const you = L('Ty', 'You');
     return shell(`
       ${pollHeader(g, p, 'fill')}
-      <p class="small muted">Vyplňuješ jako <b>${h(memberName(g, me))}</b>. <button class="linkbtn" data-act="clear-me" data-gid="${g.id}">Nejsem to já</button>
-      ${prev ? ` · <button class="linkbtn" data-act="prefill" data-gid="${g.id}" data-pid="${p.id}" data-from="${prev.id}">Předvyplnit podle ankety „${h(prev.title)}“</button>` : ''}</p>
+      <p class="small muted">${L('Vyplňuješ jako', 'Filling in as')} <b>${h(memberName(g, me))}</b>. <button class="linkbtn" data-act="clear-me" data-gid="${g.id}">${L('Nejsem to já', 'That’s not me')}</button>
+      ${prev ? `<br><button class="linkbtn" data-act="prefill" data-gid="${g.id}" data-pid="${p.id}" data-from="${prev.id}">${L('Předvyplnit podle ankety', 'Prefill from poll')} ${q(h(prev.title))}</button>` : ''}</p>
 
       <section class="panel">
-        <h3>Jak moc ti na téhle akci záleží?</h3>
-        <p class="small muted">Mírně zvýší nebo sníží váhu tvého hlasu. Když je ti to celkem jedno, nech prostor ostatním.</p>
-        <div class="seg" role="group" aria-label="Důležitost">${['Moc ne', 'Středně', 'Hodně'].map((t, i) => `<button type="button" class="${(d.importance ?? 1) === i ? 'on' : ''}" data-act="importance" data-v="${i}" aria-pressed="${(d.importance ?? 1) === i}">${t}</button>`).join('')}</div>
+        <h3>${L('Jak moc ti na téhle akci záleží?', 'How much does this plan matter to you?')}</h3>
+        <p class="small muted">${L('Mírně zvýší nebo sníží váhu tvého hlasu. Když je ti to celkem jedno, nech prostor ostatním.', 'Slightly raises or lowers the weight of your vote. If you don’t mind much, leave room for the others.')}</p>
+        <div class="seg" role="group" aria-label="${L('Důležitost', 'Importance')}">${[L('Moc ne', 'Not much'), L('Středně', 'Somewhat'), L('Hodně', 'A lot')].map((t, i) => `<button type="button" class="${(d.importance ?? 1) === i ? 'on' : ''}" data-act="importance" data-v="${i}" aria-pressed="${(d.importance ?? 1) === i}">${t}</button>`).join('')}</div>
       </section>
 
       <section class="panel">
-        <h3>1. S kým by se ti to líbilo</h3>
-        <p class="small muted">Rychlé hodnocení jednotlivců. Z něj se předvyplní odhady sestav níže.</p>
+        <h3>${L('1. S kým by se ti to líbilo', '1. Who would you enjoy it with')}</h3>
+        <p class="small muted">${L('Rychlé hodnocení jednotlivců. Z něj se předvyplní odhady sestav níže.', 'Quick ratings of individuals. These prefill the line-up estimates below.')}</p>
         ${oth.map(id => `<div class="rate-row"><div class="rate-label">${dot(g, id, 'sm')}${h(memberName(g, id))}</div>${chips('ind', id, d.ind[id])}</div>`).join('')}
         <div class="rate-row"><div class="rate-label">${aloneLabel}</div>${chips('ind', '_alone', d.ind._alone)}</div>
-        <p class="small muted" style="margin-top:10px">⛔ <b>Ne</b> je hranice: varianta, kde bys v takové sestavě byl/a, se vůbec nenabídne. Týká se jen tebe. Ostatním nebrání, aby se viděli bez tebe.</p>
+        <p class="small muted" style="margin-top:10px">${L('⛔ <b>Ne</b> je hranice: varianta, kde bys v takové sestavě byl/a, se vůbec nenabídne. Týká se jen tebe. Ostatním nebrání, aby se viděli bez tebe.',
+          '⛔ <b>No</b> is a boundary: options that put you in that line-up are never offered. It only applies to you. It doesn’t stop others from meeting without you.')}</p>
       </section>
 
       <section class="panel">
-        <h3>2. Konkrétní sestavy</h3>
-        <p class="small muted">Každá sestava je samostatná věc: „ty + A“ může být úplně jiný zážitek než „ty + A + C“. Čárkovaně je odhad z bodu 1. Klikni tam, kde to cítíš jinak. Opětovným kliknutím volbu zrušíš a vrátí se odhad.${explicitCount ? ` Upraveno: ${explicitCount}.` : ''}</p>
+        <h3>${L('2. Konkrétní sestavy', '2. Specific line-ups')}</h3>
+        <p class="small muted">${L('Každá sestava je samostatná věc: „ty + A“ může být úplně jiný zážitek než „ty + A + C“. Čárkovaně je odhad z bodu 1. Klikni tam, kde to cítíš jinak. Opětovným kliknutím volbu zrušíš a vrátí se odhad.',
+          'Each line-up is its own thing: “you + A” can be a completely different experience from “you + A + C”. Dashed is the estimate from step 1. Click wherever you feel differently. Click again to clear it and go back to the estimate.')}${explicitCount ? L(` Upraveno: ${explicitCount}.`, ` Adjusted: ${explicitCount}.`) : ''}</p>
         ${sizes.map(k => {
           const rows = subsetsBySize[k].map(s => {
             const coal = [me, ...s]; const key = E.key(coal);
             const est = E.derive(d, me, coal);
             const cur = d.combos[key];
-            return `<div class="rate-row"><div class="rate-label">Ty + ${joinNames(g, s)} ${cur === undefined ? '<span class="tag">odhad</span>' : ''}</div>${chips('combo', key, cur, est)}</div>`;
+            return `<div class="rate-row"><div class="rate-label">${you} + ${joinNames(g, s)} ${cur === undefined ? `<span class="tag">${L('odhad', 'estimate')}</span>` : ''}</div>${chips('combo', key, cur, est)}</div>`;
           }).join('');
           return many ? `<details class="size-group" ${k <= 2 ? 'open' : ''}><summary>${sizeName(k)} (${subsetsBySize[k].length})</summary>${rows}</details>` : `<div class="size-group"><h3 style="margin-top:14px;font-size:16px;color:var(--muted)">${sizeName(k)}</h3>${rows}</div>`;
         }).join('')}
       </section>
 
       <section class="panel">
-        <label class="field" style="margin:0"><span>Poznámka pro ostatní (nepovinné)</span>
-        <textarea data-act="note" placeholder="Třeba: s C bych šel/šla rád/a, ale ne na celý večer.">${h(d.note || '')}</textarea></label>
+        <label class="field" style="margin:0"><span>${L('Poznámka pro ostatní (nepovinné)', 'Note for the others (optional)')}</span>
+        <textarea data-act="note" placeholder="${L('Třeba: s C bych šel/šla rád/a, ale ne na celý večer.', 'E.g. happy to go with C, but not for the whole evening.')}">${h(d.note || '')}</textarea></label>
       </section>
 
-      <div class="sticky-save"><button class="btn" data-act="save-response" data-gid="${g.id}" data-pid="${p.id}">${g.sync ? 'Uložit odpověď' : 'Uložit a poslat odkaz'}</button>
-        <span class="small muted">${p.responses[me] ? 'Už jsi odpovídal/a. Uložením odpověď přepíšeš.' : ''}</span></div>
+      <div class="sticky-save"><button class="btn" data-act="save-response" data-gid="${g.id}" data-pid="${p.id}">${g.sync ? L('Uložit odpověď', 'Save response') : L('Uložit a poslat odkaz', 'Save and send link')}</button>
+        <span class="small muted">${p.responses[me] ? L('Už jsi odpovídal/a. Uložením odpověď přepíšeš.', 'You’ve already responded. Saving will replace it.') : ''}</span></div>
     `);
   }
 
@@ -1180,12 +1232,12 @@ if (typeof module !== 'undefined') module.exports = Sync;
     if (p.mode === 'one') {
       const ev = o.event || o.blocks.find(b => b.length > 1);
       const out = p.memberIds.filter(id => !ev.includes(id));
-      return `<div class="config"><div class="block"><span class="block-label">Jde</span>${ev.map((id, i) => (i ? '<span class="plus">+</span>' : '') + h(memberName(g, id))).join('')}</div>
-        ${out.length ? `<div class="block out"><span class="block-label">Nejde</span>${out.map(id => h(memberName(g, id))).join(', ')}</div>` : ''}</div>`;
+      return `<div class="config"><div class="block"><span class="block-label">${L('Jde', 'Going')}</span>${ev.map((id, i) => (i ? '<span class="plus">+</span>' : '') + h(memberName(g, id))).join('')}</div>
+        ${out.length ? `<div class="block out"><span class="block-label">${L('Nejde', 'Not going')}</span>${out.map(id => h(memberName(g, id))).join(', ')}</div>` : ''}</div>`;
     }
     const groups = o.blocks.filter(b => b.length > 1); const solo = o.blocks.filter(b => b.length === 1);
     return `<div class="config">${groups.map(b => `<div class="block">${b.map((id, i) => (i ? '<span class="plus">+</span>' : '') + h(memberName(g, id))).join('')}</div>`).join('')}
-      ${solo.length ? `<div class="block out"><span class="block-label">Sám/sama</span>${solo.map(b => h(memberName(g, b[0]))).join(', ')}</div>` : ''}</div>`;
+      ${solo.length ? `<div class="block out"><span class="block-label">${L('Sám/sama', 'On their own')}</span>${solo.map(b => h(memberName(g, b[0]))).join(', ')}</div>` : ''}</div>`;
   }
 
   function satList(g, p, A, o) {
@@ -1193,35 +1245,36 @@ if (typeof module !== 'undefined') module.exports = Sync;
       const x = o.per[id]; const sc = E.scaleOf(x.u) || E.scaleOf(0);
       return `<li><span class="who">${dot(g, id, 'sm')}${h(memberName(g, id))}</span>
         <span class="bar" title="${pct(x.s)}"><i style="width:${Math.round(x.s * 100)}%;background:${satColor(x.s)}"></i></span>
-        <span class="val"><span title="${h(sc.t)}${x.src !== 'explicit' ? ' (odhad)' : ''}">${sc.e}</span> ${pct(x.s)}</span></li>`;
+        <span class="val"><span title="${h(scaleT(sc))}${x.src !== 'explicit' ? L(' (odhad)', ' (estimate)') : ''}">${sc.e}</span> ${pct(x.s)}</span></li>`;
     }).join('')}</ul>`;
   }
 
-  function bestFor(A, id) {
-    return A.feasible.reduce((b, o) => (!b || o.per[id].u > b.per[id].u ? o : b), null);
-  }
+  const bestFor = (A, id) => A.feasible.reduce((b, o) => (!b || o.per[id].u > b.per[id].u ? o : b), null);
 
   function commentary(g, p, A, v, recO) {
     const o = v.outcome; const out = [];
     const nm = id => `<b>${h(memberName(g, id))}</b>`;
-    const whys = v.metrics.map(m => `<p><b>${m.icon} ${m.name}:</b> ${m.why}</p>`).join('');
-    if (v.metrics.length === 1) out.push(whys);
-    else out.push(`<details class="whys"><summary>Proč ji volí ${v.metrics.length} ${v.metrics.length >= 5 ? 'pohledů' : 'pohledy'}</summary>${whys}</details>`);
-    if (v.metrics.length >= 3) out.push(`<p>Na této variantě se shoduje ${v.metrics.length} z ${A.metrics.length} pohledů, takže je to robustní kompromis.</p>`);
+    const n = v.metrics.length;
+    const whys = v.metrics.map(m => `<p><b>${m.icon} ${mName(m)}:</b> ${mWhy(m)}</p>`).join('');
+    if (n === 1) out.push(whys);
+    else out.push(`<details class="whys"><summary>${L(`Proč ji volí ${n} ${n >= 5 ? 'pohledů' : 'pohledy'}`, `Why ${n} views pick it`)}</summary>${whys}</details>`);
+    if (n >= 3) out.push(`<p>${L(`Na této variantě se shoduje ${n} z ${A.metrics.length} pohledů, takže je to robustní kompromis.`, `${n} of ${A.metrics.length} views agree on this option, so it’s a robust compromise.`)}</p>`);
 
     const top = A.R.filter(id => o.per[id].u >= A.range[id].best && A.range[id].best > 0);
-    if (top.length) out.push(`<p>To nejlepší, co šlo, dostane: ${top.map(nm).join(', ')}.</p>`);
+    if (top.length) out.push(`<p>${L('To nejlepší, co šlo, dostane: ', 'Getting the best they could: ')}${top.map(nm).join(', ')}.</p>`);
 
     const low = [...A.R].sort((a, b) => o.per[a].s - o.per[b].s)[0];
     if (low && !top.includes(low) && A.R.length > 1) {
       const b = bestFor(A, low);
       const got = E.scaleOf(o.per[low].u) || E.scaleOf(0);
       const want = E.scaleOf(b.per[low].u) || E.scaleOf(0);
-      out.push(`<p>Nejvíc ustupuje ${nm(low)}: dostane „${got.t}“ (${coalLabel(g, o.per[low].block, low, p.mode)}), nejraději by „${want.t}“ (${coalLabel(g, b.per[low].block, low, p.mode)}).</p>`);
+      out.push(`<p>${L(`Nejvíc ustupuje ${nm(low)}: dostane ${q(got.t)} (${coalLabel(g, o.per[low].block, low, p.mode)}), nejraději by ${q(want.t)} (${coalLabel(g, b.per[low].block, low, p.mode)}).`,
+        `${nm(low)} gives way the most: gets ${q(got.te)} (${coalLabel(g, o.per[low].block, low, p.mode)}) but would most like ${q(want.te)} (${coalLabel(g, b.per[low].block, low, p.mode)}).`)}</p>`);
     }
     const rather = A.R.filter(id => o.per[id].u < 0 && o.per[id].u !== E.VETO);
-    if (rather.length) out.push(`<p class="warn">${rather.map(nm).join(', ')} tu dostává něco, co označil/a „Raději ne“. Berte to jen tehdy, když s tím dotyčný výslovně souhlasí.</p>`);
-    if (A.relaxed && o.vetoBy.length) out.push(`<p class="bad">Tato varianta překračuje hranici (⛔) u: ${o.vetoBy.map(nm).join(', ')}. Bez rozhovoru ji neberte.</p>`);
+    if (rather.length) out.push(`<p class="warn">${L(`${rather.map(nm).join(', ')} tu dostává něco, co označil/a „Raději ne“. Berte to jen tehdy, když s tím dotyčný výslovně souhlasí.`,
+      `${rather.map(nm).join(', ')} gets something they marked “Rather not”. Only go with it if they explicitly agree.`)}</p>`);
+    if (A.relaxed && o.vetoBy.length) out.push(`<p class="bad">${L(`Tato varianta překračuje hranici (⛔) u: ${o.vetoBy.map(nm).join(', ')}. Bez rozhovoru ji neberte.`, `This option crosses a boundary (⛔) for: ${o.vetoBy.map(nm).join(', ')}. Don’t take it without talking first.`)}</p>`);
 
     // páté kolo / nerovné nadšení v sestavě
     o.blocks.filter(b => b.length > 1).forEach(b => {
@@ -1229,25 +1282,27 @@ if (typeof module !== 'undefined') module.exports = Sync;
       const keen = rs.filter(id => o.per[id].u >= 2); const lukewarm = rs.filter(id => o.per[id].u <= 0);
       if (keen.length && lukewarm.length) {
         out.push(b.length > 2
-          ? `<p class="warn">V sestavě ${joinNames(g, b)} se ${lukewarm.map(nm).join(' a ')} spíš přizpůsobuje, zatímco ${keen.map(nm).join(' a ')} se těší. Promluvte si, co by z toho udělalo čas příjemný pro všechny, ať se nikdo necítí jako páté kolo.</p>`
-          : `<p class="warn">${keen.map(nm).join(', ')} se těší víc než ${lukewarm.map(nm).join(', ')}. Stojí za to se zeptat, co by setkání udělalo lákavějším i pro druhou stranu.</p>`);
+          ? `<p class="warn">${L(`V sestavě ${joinNames(g, b)} se ${andList(lukewarm.map(nm))} spíš přizpůsobuje, zatímco ${andList(keen.map(nm))} se těší. Promluvte si, co by z toho udělalo čas příjemný pro všechny, ať se nikdo necítí jako páté kolo.`,
+              `In ${joinNames(g, b)}, ${andList(lukewarm.map(nm))} is mostly going along while ${andList(keen.map(nm))} is looking forward to it. Talk about what would make it good for everyone so nobody feels like a third wheel.`)}</p>`
+          : `<p class="warn">${L(`${keen.map(nm).join(', ')} se těší víc než ${lukewarm.map(nm).join(', ')}. Stojí za to se zeptat, co by setkání udělalo lákavějším i pro druhou stranu.`,
+              `${keen.map(nm).join(', ')} is more excited than ${lukewarm.map(nm).join(', ')}. Worth asking what would make it more appealing for the other side too.`)}</p>`);
       }
     });
 
     if (A.historyLow && A.R.includes(A.historyLow)) {
       const id = A.historyLow;
       const s = o.per[id].s;
-      const others_ = A.R.filter(x => x !== id).map(x => o.per[x].s);
-      const avgOthers = others_.reduce((a, b) => a + b, 0) / (others_.length || 1);
+      const rest = A.R.filter(x => x !== id).map(x => o.per[x].s);
+      const avgOthers = rest.reduce((a, b) => a + b, 0) / (rest.length || 1);
       out.push(s >= avgOthers - 0.02
-        ? `<p>${nm(id)} v minulých plánech ustupoval/a nejčastěji. Tahle varianta mu/jí vychází vstříc.</p>`
-        : `<p class="warn">${nm(id)} v minulých plánech ustupoval/a nejčastěji a tady by ustupoval/a znovu. Zvažte jinou variantu, nebo se domluvte, jak to vyrovnáte příště.</p>`);
+        ? `<p>${L(`${nm(id)} v minulých plánech ustupoval/a nejčastěji. Tahle varianta mu/jí vychází vstříc.`, `${nm(id)} has given way most often in past plans. This option makes up for it.`)}</p>`
+        : `<p class="warn">${L(`${nm(id)} v minulých plánech ustupoval/a nejčastěji a tady by ustupoval/a znovu. Zvažte jinou variantu, nebo se domluvte, jak to vyrovnáte příště.`, `${nm(id)} has given way most often in past plans and would give way again here. Consider another option, or agree how you’ll balance it next time.`)}</p>`);
     }
 
     if (recO && recO.key !== o.key) {
       const dSum = (o.sum - recO.sum) / A.R.length, dMin = o.min - recO.min;
-      const f = x => Math.round(x * 100) === 0 ? 'beze změny' : (x > 0 ? '+' : '−') + Math.abs(Math.round(x * 100)) + ' procentních bodů';
-      out.push(`<p class="small muted">Oproti vyvážené variantě: průměrná spokojenost ${f(dSum)}, u toho, kdo dopadne nejhůř, ${f(dMin)}.</p>`);
+      const f = x => Math.round(x * 100) === 0 ? L('beze změny', 'unchanged') : (x > 0 ? '+' : '−') + Math.abs(Math.round(x * 100)) + L(' procentních bodů', ' percentage points');
+      out.push(`<p class="small muted">${L(`Oproti vyvážené variantě: průměrná spokojenost ${f(dSum)}, u toho, kdo dopadne nejhůř, ${f(dMin)}.`, `Compared with the balanced option: average satisfaction ${f(dSum)}, for whoever comes off worst ${f(dMin)}.`)}</p>`);
     }
     return out.join('');
   }
@@ -1255,57 +1310,69 @@ if (typeof module !== 'undefined') module.exports = Sync;
   function viewResults(g, p) {
     const A = E.analyze(g, p);
     const missing = p.memberIds.filter(id => !p.responses[id]);
+    const missNames = missing.map(id => h(memberName(g, id))).join(', ');
     let body = '';
     if (A.R.length < 2) {
-      body = `<div class="panel flat"><p>Výsledky se ukážou, až odpoví aspoň dva lidé. ${missing.length ? 'Chybí: ' + missing.map(id => h(memberName(g, id))).join(', ') + '.' : ''}</p>
-        <button class="btn" data-act="share" data-gid="${g.id}" data-pid="${p.id}">Poslat odkaz ostatním</button></div>`;
+      body = `<div class="panel flat"><p>${L('Výsledky se ukážou, až odpoví aspoň dva lidé.', 'Results appear once at least two people have responded.')} ${missing.length ? L('Chybí: ', 'Missing: ') + missNames + '.' : ''}</p>
+        <button class="btn" data-act="share" data-gid="${g.id}" data-pid="${p.id}">${L('Poslat odkaz ostatním', 'Send link to others')}</button></div>`;
       return shell(pollHeader(g, p, 'res') + body);
     }
-    if (missing.length) body += `<div class="notice">Zatím chybí ${missing.map(id => h(memberName(g, id))).join(', ')}. Výsledky počítají jen s těmi, kdo odpověděli, a ještě se mohou změnit.${g.sync ? ' Nové odpovědi se tu objeví samy.' : ' Pokud ti někdo poslal odkaz, otevři ho a odpovědi se sloučí.'}</div>`;
-    else body += `<div class="notice good">Odpověděli všichni. Teď je čas si o variantách promluvit.</div>`;
-    if (A.relaxed) body += `<div class="notice">Žádná varianta nerespektuje hranice (⛔) všech. Níže jsou ty, které jich překračují nejméně. Bez rozhovoru je neberte, nebo zkuste anketu upravit (třeba povolit, aby někdo zůstal sám).</div>`;
+    if (missing.length) body += `<div class="notice">${L(`Zatím chybí ${missNames}. Výsledky počítají jen s těmi, kdo odpověděli, a ještě se mohou změnit.`, `Still missing: ${missNames}. Results only count those who have responded and may still change.`)}${g.sync ? L(' Nové odpovědi se tu objeví samy.', ' New responses will appear here automatically.') : L(' Pokud ti někdo poslal odkaz, otevři ho a odpovědi se sloučí.', ' If someone sent you a link, open it and the responses will merge.')}</div>`;
+    else body += `<div class="notice good">${L('Odpověděli všichni. Teď je čas si o variantách promluvit.', 'Everyone has responded. Time to talk the options through.')}</div>`;
+    if (A.relaxed) body += `<div class="notice">${L('Žádná varianta nerespektuje hranice (⛔) všech. Níže jsou ty, které jich překračují nejméně. Bez rozhovoru je neberte, nebo zkuste anketu upravit (třeba povolit, aby někdo zůstal sám).', 'No option respects everyone’s boundaries (⛔). Below are the ones that cross the fewest. Don’t take them without talking, or adjust the poll (e.g. allow someone to be alone).')}</div>`;
 
     const recO = A.rankings.balanced[0];
     const chosenKey = p.chosen && p.chosen.key;
-    body += `<p class="muted" style="margin-top:14px">Každá karta je jiný pohled na to, co je „férové“. Doporučujeme začít vyváženou variantou. <a href="#/metoda">Proč?</a></p>`;
+    body += `<p class="muted" style="margin-top:14px">${L('Každá karta je jiný pohled na to, co je „férové“. Doporučujeme začít vyváženou variantou.', 'Each card is a different view of what “fair” means. We suggest starting with the balanced one.')} <a href="#/metoda">${L('Proč?', 'Why?')}</a></p>`;
     A.variants.forEach(v => {
       const o = v.outcome; const rec = v.metrics.some(m => m.rec); const chosen = chosenKey === o.key;
       body += `<article class="variant ${rec ? 'rec' : ''} ${chosen ? 'chosen' : ''}">
-        <div class="badges">${v.metrics.map(m => `<span class="badge ${m.rec ? 'rec' : ''}">${m.icon} ${m.name}${m.rec ? ' (doporučeno)' : ''}</span>`).join('')}
-          ${v.metrics.length >= 3 ? `<span class="badge agree">Shoda ${v.metrics.length} pohledů</span>` : ''}</div>
-        <div class="variant-head">${graph(g, p.memberIds, o.blocks, { size: 130, label: 'Sestava: ' + describeKey(g, p, o.key) })}${configHTML(g, p, o)}</div>
+        <div class="badges">${v.metrics.map(m => `<span class="badge ${m.rec ? 'rec' : ''}">${m.icon} ${mName(m)}${m.rec ? L(' (doporučeno)', ' (recommended)') : ''}</span>`).join('')}
+          ${v.metrics.length >= 3 ? `<span class="badge agree">${L(`Shoda ${v.metrics.length} pohledů`, `${v.metrics.length} views agree`)}</span>` : ''}</div>
+        <div class="variant-head">${graph(g, p.memberIds, o.blocks, { size: 130, label: L('Sestava: ', 'Line-up: ') + describeKey(g, p, o.key) })}${configHTML(g, p, o)}</div>
         ${satList(g, p, A, o)}
         <div class="comment">${commentary(g, p, A, v, recO)}</div>
-        <footer>${chosen ? `<span class="chosen-mark">✓ Tohle jste podnikli</span> <button class="linkbtn" data-act="unchoose" data-gid="${g.id}" data-pid="${p.id}">Zrušit</button>`
-          : `<button class="btn sm ${rec ? '' : 'ghost'}" data-act="choose" data-gid="${g.id}" data-pid="${p.id}" data-key="${o.key}">Tohle uděláme</button>`}</footer>
+        <footer>${chosen ? `<span class="chosen-mark">✓ ${L('Tohle jste podnikli', 'This is what you did')}</span> <button class="linkbtn" data-act="unchoose" data-gid="${g.id}" data-pid="${p.id}">${L('Zrušit', 'Undo')}</button>`
+          : `<button class="btn sm ${rec ? '' : 'ghost'}" data-act="choose" data-gid="${g.id}" data-pid="${p.id}" data-key="${o.key}">${L('Tohle uděláme', 'We’ll do this')}</button>`}</footer>
       </article>`;
     });
 
     const shown = new Set(A.variants.map(v => v.outcome.key));
     const alts = A.rankings.balanced.filter(o => !shown.has(o.key)).slice(0, 4);
-    if (alts.length) body += `<h2>Další blízké možnosti</h2><div class="panel">${alts.map(o => `
-      <div class="alt-row"><span class="alt-what">${describeKey(g, p, o.key)}</span><span class="muted alt-meta">nejnižší ${pct(o.min)}, průměr ${pct(o.sum / A.R.length)}
-      ${chosenKey === o.key ? ' <span class="chosen-mark">✓</span>' : ` <button class="linkbtn" data-act="choose" data-gid="${g.id}" data-pid="${p.id}" data-key="${o.key}">vybrat</button>`}</span></div>`).join('')}</div>`;
+    if (alts.length) body += `<h2>${L('Další blízké možnosti', 'Other close options')}</h2><div class="panel">${alts.map(o => `
+      <div class="alt-row"><span class="alt-what">${describeKey(g, p, o.key)}</span><span class="muted alt-meta">${L(`nejnižší ${pct(o.min)}, průměr ${pct(o.sum / A.R.length)}`, `lowest ${pct(o.min)}, average ${pct(o.sum / A.R.length)}`)}
+      ${chosenKey === o.key ? ' <span class="chosen-mark">✓</span>' : ` <button class="linkbtn" data-act="choose" data-gid="${g.id}" data-pid="${p.id}" data-key="${o.key}">${L('vybrat', 'pick')}</button>`}</span></div>`).join('')}</div>`;
 
-    body += `<h2>Proberte spolu</h2><div class="panel flat"><ul class="talk">
-      <li>Sedí doporučená varianta všem? Pokud ne, co přesně chybí?</li>
-      <li>Je něco, co se do formuláře nevešlo: únava, potřeba času o samotě, nervozita z nové sestavy?</li>
-      <li>Kdo tentokrát ustupuje? Chce za to něco konkrétního příště (třeba vybírat program)?</li>
-      <li>U sestav, kde je nadšení nerovné: co by pomohlo tomu, kdo se spíš přizpůsobuje?</li>
-      <li>Je výsledek „dost dobrý pro teď a dost bezpečný na vyzkoušení“?</li></ul></div>`;
+    body += `<h2>${L('Proberte spolu', 'Talk it through')}</h2><div class="panel flat"><ul class="talk">${(lang === 'en' ? [
+      'Does the recommended option work for everyone? If not, what exactly is missing?',
+      'Is there anything the form didn’t capture: tiredness, needing time alone, nerves about a new line-up?',
+      'Who’s giving way this time? Would they like something specific next time (e.g. picking the plan)?',
+      'Where excitement is uneven: what would help the person who’s mostly going along?',
+      'Is the result “good enough for now and safe enough to try”?',
+    ] : [
+      'Sedí doporučená varianta všem? Pokud ne, co přesně chybí?',
+      'Je něco, co se do formuláře nevešlo: únava, potřeba času o samotě, nervozita z nové sestavy?',
+      'Kdo tentokrát ustupuje? Chce za to něco konkrétního příště (třeba vybírat program)?',
+      'U sestav, kde je nadšení nerovné: co by pomohlo tomu, kdo se spíš přizpůsobuje?',
+      'Je výsledek „dost dobrý pro teď a dost bezpečný na vyzkoušení“?',
+    ]).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
 
-    body += `<h2>Odpovědi jednotlivě</h2>
-      <details class="panel"><summary style="cursor:pointer;font-weight:700">Zobrazit, jak kdo hodnotil</summary>
-      <p class="small muted" style="margin-top:10px">Ve výchozím stavu skryté, aby se dalo hodnotit upřímně a nikdo se nemusel bránit. Data jsou ale v odkazu a technicky zdatný člověk je přečte i tak.</p>
+    body += `<h2>${L('Odpovědi jednotlivě', 'Individual responses')}</h2>
+      <details class="panel"><summary style="cursor:pointer;font-weight:700">${L('Zobrazit, jak kdo hodnotil', 'Show how everyone rated')}</summary>
+      <p class="small muted" style="margin-top:10px">${L('Ve výchozím stavu skryté, aby se dalo hodnotit upřímně a nikdo se nemusel bránit. Data jsou ale v odkazu a technicky zdatný člověk je přečte i tak.', 'Hidden by default so people can rate honestly without feeling put on the spot. The data is in the link, though, and a tech-savvy person could still read it.')}</p>
       ${A.R.map(id => {
         const r = p.responses[id];
         const rows = E.subsets(others(p.memberIds, id)).map(s => [id, ...s]).map(coal => {
           const x = E.rating(r, id, coal); const sc = E.scaleOf(x.v) || E.scaleOf(0);
           return { coal, x, sc };
         }).sort((a, b) => b.x.v - a.x.v);
-        return `<h3 style="margin-top:16px">${dot(g, id, 'sm')} ${h(memberName(g, id))} <span class="small muted">(důležitost: ${['moc ne', 'středně', 'hodně'][r.importance ?? 1]})</span></h3>
-          ${r.note ? `<p class="small"><i>„${h(r.note)}“</i></p>` : ''}
-          <table class="answers">${rows.map(({ coal, x, sc }) => `<tr><td>${coalLabel(g, coal, id, p.mode) === 'nejde' ? 'nejít' : coalLabel(g, coal, id, p.mode)}</td><td>${sc.e} ${sc.t}${x.src !== 'explicit' ? ' <span class="muted small">(odhad)</span>' : ''}</td></tr>`).join('')}</table>`;
+        const impl = [L('moc ne', 'not much'), L('středně', 'somewhat'), L('hodně', 'a lot')][r.importance ?? 1];
+        return `<h3 style="margin-top:16px">${dot(g, id, 'sm')} ${h(memberName(g, id))} <span class="small muted">(${L('důležitost', 'importance')}: ${impl})</span></h3>
+          ${r.note ? `<p class="small"><i>${q(h(r.note))}</i></p>` : ''}
+          <table class="answers">${rows.map(({ coal, x, sc }) => {
+            const lbl = others(coal, id).length ? joinNames(g, others(coal, id)) : (p.mode === 'one' ? L('nejít', 'not going') : L('sám/sama', 'alone'));
+            return `<tr><td>${lbl}</td><td>${sc.e} ${scaleT(sc)}${x.src !== 'explicit' ? ` <span class="muted small">(${L('odhad', 'estimate')})</span>` : ''}</td></tr>`;
+          }).join('')}</table>`;
       }).join('')}</details>`;
 
     return shell(pollHeader(g, p, 'res') + body);
@@ -1313,6 +1380,55 @@ if (typeof module !== 'undefined') module.exports = Sync;
 
   /* ---------- O metodě ---------- */
   function viewAbout() {
+    if (lang === 'en') return shell(`<article class="about">
+      <a class="crumb" href="#/">← Groups</a>
+      <h1>How it works, and why</h1>
+      <p>Sestavy (Czech for “line-ups”) doesn’t ask who you want to be with, but <b>in which line-up</b>. That’s a real difference: an evening with A alone is a different experience from an evening with A and their other partner. So everyone rates whole line-ups they’d be part of, not just individual people. In game theory this is called a hedonic game (Drèze and Greenberg 1980, Bogomolnaia and Jackson 2002).</p>
+
+      <h2>The scale and boundaries</h2>
+      <ul>
+        <li>💖 Love to (+3), 😊 Happy to (+2), 🙂 OK (+1), 😐 Either way (0), 🙁 Rather not (−2), ⛔ No.</li>
+        <li>“Rather not” weighs twice as much as “OK”. People feel a loss roughly twice as strongly as an equal gain (loss aversion, Kahneman and Tversky 1979, Tversky and Kahneman 1992).</li>
+        <li>⛔ is a boundary, not a vote. An option that crosses it is never offered and nothing can outvote it. Consent isn’t traded off against other people’s joy.</li>
+        <li>A boundary only covers your own participation. You can say “I don’t want to be in a line-up with C”, but you can’t block A and C from meeting without you. Polyamorous practice treats veto power over other people’s relationships as problematic (e.g. Veaux and Rickert, <i>More Than Two</i>, 2014), so the app doesn’t allow it at all.</li>
+      </ul>
+
+      <h2>How satisfaction is measured</h2>
+      <p>People rate with different generosity: some give 💖 to everything, others are sparing. So satisfaction (0–100%) combines two things:</p>
+      <ul>
+        <li>60%: how close the result is to the best that was achievable for you in this poll;</li>
+        <li>40%: how good it is in absolute terms on the scale.</li>
+      </ul>
+      <p>On top of that comes “How much does this plan matter to you” (weight 0.7 / 1 / 1.3), so someone who doesn’t mind can step back.</p>
+
+      <h2>Views on fairness</h2>
+      <ul>
+        <li><b>⚖️ Balanced (recommended):</b> maximises the product of satisfactions, known as Nash social welfare (Nash 1950, Kaneko and Nakamura 1979). It values total happiness, but if anyone would end up near zero the product drops sharply. It doesn’t depend on how people rate. In fair-division theory it’s one of the best-regarded compromises between efficiency and fairness (Caragiannis et al. 2019).</li>
+        <li><b>🛡️ Least disappointment:</b> Rawlsian maximin (leximin). Helps whoever is worst off first. Risk: the pickiest person gains outsized power.</li>
+        <li><b>➕ Most joy overall:</b> utilitarian sum. Efficient, but happy to sacrifice the same person again and again. In polycules that’s often the newest or least assertive person.</li>
+        <li><b>✨ Peak excitement:</b> maximax. Fine for special occasions; as a rule it means the pair in the strongest new-relationship energy (NRE) always wins.</li>
+        <li><b>🤝 No objections:</b> the consent principle from sociocracy. Nobody gets “Rather not” and as many people as possible get at least “OK”.</li>
+        <li><b>⏳ Fair over time:</b> leximin over satisfaction including past plans you actually did.</li>
+      </ul>
+
+      <h2>Why we recommend Balanced</h2>
+      <p>It combines three things relationship research keeps pointing to. First, nobody should keep coming away empty-handed: feeling that you get less than you give in a relationship is linked to lower satisfaction (equity theory, Walster, Berscheid and Walster 1978). Second, losses hurt more than gains please. Third, the result must not trample boundaries. A pure sum ignores the first point; pure maximin hands a veto to the most demanding person.</p>
+
+      <h2>Fairness over time without bookkeeping</h2>
+      <p>When you mark what you actually did, the app remembers how everyone came off. The recommendation then gently favours whoever has been giving way lately (weight 0.75 to 1.5). Older plans fade: each older poll counts a quarter less.</p>
+      <p>Deliberately gentle: research on close relationships suggests that keeping exact score of “who owes whom” tends to hurt them (communal vs. exchange relationships, Clark and Mills 1979). The overview is there to reveal a pattern, not to keep a ledger.</p>
+
+      <h2>The algorithm isn’t a referee</h2>
+      <p>People accept even a less favourable result when they had a voice and the process felt fair (procedural justice, Thibaut and Walker 1975, Lind and Tyler 1988). The options are a starting point for conversation. And any voting system can be gamed somehow (Gibbard–Satterthwaite theorem), so this works within a culture of honesty, not as a replacement for it.</p>
+
+      <h2>Privacy and data</h2>
+      <ul>
+        <li>No server of our own, no sign-in, no analytics. The full data is in your browser (localStorage) and in the link you share.</li>
+        <li>Live sync goes through the public relay <a href="https://ntfy.sh" rel="noopener">ntfy.sh</a>. Every change is encrypted (AES-GCM) with a key that exists only in the link after the #. Browsers never send that part of the address anywhere. The relay only sees a random channel name, unreadable data and IP addresses, and deletes messages after 12 hours at most. The full data stays with the group members.</li>
+        <li>Whoever has the link has the key. Only share it in a private chat.</li>
+        <li>Hiding individual responses in the results is just a courtesy of the interface, not encryption.</li>
+      </ul>
+    </article>`);
     return shell(`<article class="about">
       <a class="crumb" href="#/">← Skupiny</a>
       <h1>Jak to počítá a proč</h1>
@@ -1357,7 +1473,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
       <h2>Soukromí a data</h2>
       <ul>
         <li>Žádný vlastní server, žádné přihlášení, žádná analytika. Plná data jsou v prohlížeči (localStorage) a v odkazu, který si pošlete.</li>
-        <li>Živá synchronizace jde přes veřejný relay <a href="https://ntfy.sh" rel="noopener">ntfy.sh</a>. Každá změna je zašifrovaná (AES-256-GCM) klíčem, který je jen v odkazu za #. Prohlížeč tuto část adresy nikam neposílá. Relay vidí jen náhodný název kanálu, nečitelná data a IP adresy a zprávy maže nejpozději po 12 hodinách.</li>
+        <li>Živá synchronizace jde přes veřejný relay <a href="https://ntfy.sh" rel="noopener">ntfy.sh</a>. Každá změna je zašifrovaná (AES-GCM) klíčem, který je jen v odkazu za #. Prohlížeč tuto část adresy nikam neposílá. Relay vidí jen náhodný název kanálu, nečitelná data a IP adresy a zprávy maže nejpozději po 12 hodinách. Plná data zůstávají u členů skupiny.</li>
         <li>Kdo má odkaz, má i klíč. Posílejte ho jen do soukromého chatu.</li>
         <li>Skrytí jednotlivých odpovědí ve výsledcích je jen ohleduplnost rozhraní, ne šifrování.</li>
       </ul>
@@ -1367,25 +1483,25 @@ if (typeof module !== 'undefined') module.exports = Sync;
   /* ---------- ukázka ---------- */
   function makeDemo() {
     const gid = uid('g'); const now = Date.now();
-    const names = ['Alex', 'Bára', 'Cyril', 'Dana'];
+    const names = lang === 'en' ? ['Alex', 'Bea', 'Cyril', 'Dana'] : ['Alex', 'Bára', 'Cyril', 'Dana'];
     const ids = ['a' + gid.slice(1, 5), 'b' + gid.slice(1, 5), 'c' + gid.slice(1, 5), 'd' + gid.slice(1, 5)];
-    const [A, B, C, D] = ids; const VETO = E.VETO;
+    const [A, B, C, D] = ids;
     const k = (...x) => E.key(x);
-    const g = { id: gid, demo: true, name: 'Ukázka: Alex, Bára, Cyril, Dana', createdAt: now, updatedAt: now,
+    const g = { id: gid, demo: true, name: L('Ukázka: ', 'Demo: ') + names.join(', '), createdAt: now, updatedAt: now,
       members: names.map((n, i) => ({ id: ids[i], name: n, color: COLORS[i], updatedAt: now })), polls: {} };
-    const past = { id: uid('p'), title: 'Minulý pátek', mode: 'split', allowAlone: true, memberIds: ids, createdAt: now - 7 * 864e5, updatedAt: now - 7 * 864e5, date: now - 7 * 864e5,
+    const past = { id: uid('p'), title: L('Minulý pátek', 'Last Friday'), mode: 'split', allowAlone: true, memberIds: ids, createdAt: now - 7 * 864e5, updatedAt: now - 7 * 864e5, date: now - 7 * 864e5,
       responses: {
         [A]: { ind: { [B]: 3, [C]: 0, [D]: 1, _alone: -2 }, combos: {}, importance: 1, updatedAt: now - 7 * 864e5 },
         [B]: { ind: { [A]: 3, [C]: 1, [D]: 1, _alone: 0 }, combos: {}, importance: 1, updatedAt: now - 7 * 864e5 },
         [C]: { ind: { [A]: 0, [B]: 3, [D]: 1, _alone: -2 }, combos: {}, importance: 2, updatedAt: now - 7 * 864e5 },
         [D]: { ind: { [A]: 1, [B]: 0, [C]: 2, _alone: 0 }, combos: {}, importance: 1, updatedAt: now - 7 * 864e5 },
       }, chosen: { key: E.outcomeKey([[A, B], [C, D]]), at: now - 6 * 864e5 } };
-    const cur = { id: uid('p'), title: 'Sobotní večer', desc: 'Kino, nebo večeře, podle sestav.', mode: 'split', allowAlone: true, memberIds: ids, createdAt: now - 3600e3, updatedAt: now - 3600e3,
+    const cur = { id: uid('p'), title: L('Sobotní večer', 'Saturday night'), desc: L('Kino, nebo večeře, podle sestav.', 'Cinema or dinner, depending on line-ups.'), mode: 'split', allowAlone: true, memberIds: ids, createdAt: now - 3600e3, updatedAt: now - 3600e3,
       responses: {
-        [A]: { ind: { [B]: 3, [D]: 2, [C]: 0, _alone: 0 }, combos: {}, importance: 1, note: 'Nejradši s Bárou, s Danou taky moc rád.', updatedAt: now - 3000e3 },
+        [A]: { ind: { [B]: 3, [D]: 2, [C]: 0, _alone: 0 }, combos: {}, importance: 1, note: L('Nejradši s Bárou, s Danou taky moc rád.', 'Bea most of all, but Dana would be lovely too.'), updatedAt: now - 3000e3 },
         [B]: { ind: { [D]: 3, [C]: 2, [A]: 3, _alone: 0 }, combos: {}, importance: 1, updatedAt: now - 2900e3 },
-        [C]: { ind: { [B]: 3, [A]: 1, [D]: 1, _alone: 0 }, combos: { [k(C, A, B)]: -2 }, importance: 1, note: 'S Bárou a Alexem ve třech radši ne, ve čtyřech je to v pohodě.', updatedAt: now - 2800e3 },
-        [D]: { ind: { [A]: 2, [C]: 2, [B]: 1, _alone: -2 }, combos: { [k(D, A, C)]: 3 }, importance: 1, note: 'S Alexem i Cyrilem, klidně oba najednou.', updatedAt: now - 2700e3 },
+        [C]: { ind: { [B]: 3, [A]: 1, [D]: 1, _alone: 0 }, combos: { [k(C, A, B)]: -2 }, importance: 1, note: L('S Bárou a Alexem ve třech radši ne, ve čtyřech je to v pohodě.', 'Rather not as a three with Bea and Alex; all four of us is fine.'), updatedAt: now - 2800e3 },
+        [D]: { ind: { [A]: 2, [C]: 2, [B]: 1, _alone: -2 }, combos: { [k(D, A, C)]: 3 }, importance: 1, note: L('S Alexem i Cyrilem, klidně oba najednou.', 'Alex and Cyril, happy to have both at once.'), updatedAt: now - 2700e3 },
       } };
     g.polls[past.id] = past; g.polls[cur.id] = cur;
     state.groups[gid] = g; state.me[gid] = A; save();
@@ -1410,9 +1526,8 @@ if (typeof module !== 'undefined') module.exports = Sync;
       else if (r[2] === 'p' && g.polls[r[3]] && !g.polls[r[3]].deleted) {
         const p = g.polls[r[3]];
         html = r[4] === 'vysledky' ? viewResults(g, p) : r[4] === 'upravit' ? viewNewPoll(g, p) : viewFill(g, p);
-      } else if (g.sync && r[2] === 'p') html = shell('<a class="crumb" href="#/g/' + g.id + '">← ' + h(g.name) + '</a><h1>Načítám anketu…</h1><p class="muted">Data přicházejí šifrovaně od ostatních. Pokud se do minuty nic neobjeví, požádej o nový odkaz.</p>');
-      else html = shell('<h1>Anketa nenalezena</h1><p>Možná byla smazána, nebo ji tento prohlížeč ještě nezná. Požádej o aktuální odkaz.</p><a class="btn" href="#/g/' + g.id + '">Zpět na skupinu</a>');
-    } else html = shell('<h1>Tady nic není</h1><p>Tuto skupinu tento prohlížeč nezná. Otevři odkaz, který ti někdo poslal, nebo založ novou skupinu.</p><a class="btn" href="#/">Na úvod</a>');
+      } else html = shell(`<h1>${L('Anketa nenalezena', 'Poll not found')}</h1><p>${L('Možná byla smazána, nebo ji tento prohlížeč ještě nezná. Požádej o aktuální odkaz.', 'It may have been deleted, or this browser doesn’t know it yet. Ask for a fresh link.')}</p><a class="btn" href="#/g/${g.id}">${L('Zpět na skupinu', 'Back to group')}</a>`);
+    } else html = shell(`<h1>${L('Tady nic není', 'Nothing here')}</h1><p>${L('Tuto skupinu tento prohlížeč nezná. Otevři odkaz, který ti někdo poslal, nebo založ novou skupinu.', 'This browser doesn’t know this group. Open the link someone sent you, or create a new group.')}</p><a class="btn" href="#/">${L('Na úvod', 'Home')}</a>`);
     $app.innerHTML = html;
     if (focus) {
       const el = $app.querySelector(`[data-act="rate"][data-kind="${focus.kind}"][data-key="${CSS.escape(focus.key)}"][data-v="${focus.v}"]`);
@@ -1427,7 +1542,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
     }
     if (location.hash.startsWith('#d=')) {
       try { const target = await importFromString(location.hash); history.replaceState(null, '', target); }
-      catch (e) { toast(e.message || 'Odkaz se nepodařilo načíst.'); history.replaceState(null, '', '#/'); }
+      catch (e) { toast(e.message || L('Odkaz se nepodařilo načíst.', 'Couldn’t load the link.')); history.replaceState(null, '', '#/'); }
     }
     const route = location.hash;
     render();
@@ -1444,24 +1559,24 @@ if (typeof module !== 'undefined') module.exports = Sync;
     const g = t.dataset.gid && G(t.dataset.gid);
     const p = g && t.dataset.pid && g.polls[t.dataset.pid];
     switch (a) {
-      case 'demo': go(makeDemo()); toast('Ukázka je připravená. Jsi Alex, ostatní už odpověděli.'); break;
+      case 'lang': lang = t.dataset.v; try { localStorage.setItem(LS_LANG, lang); } catch (err) {} applyLang(); render(); break;
+      case 'demo': go(makeDemo()); toast(L('Ukázka je připravená. Jsi Alex, ostatní už odpověděli.', 'The demo is ready. You’re Alex; the others have already responded.')); break;
       case 'add-member-input': {
         const box = document.getElementById('member-inputs'); const n = box.children.length;
-        if (n >= 8) { toast('Nejvýš 8 lidí. Pro víc by bylo možností příliš.'); break; }
-        const d = document.createElement('div'); d.className = 'member-input';
-        d.innerHTML = `<span class="dot" style="background:${COLORS[n % COLORS.length]}"></span><input type="text" name="m" placeholder="Jméno nebo přezdívka" aria-label="Člen ${n + 1}">`;
-        box.appendChild(d); d.querySelector('input').focus(); break;
+        if (n >= 8) { toast(L('Nejvýš 8 lidí. Pro víc by bylo možností příliš.', 'At most 8 people. Beyond that there are too many options.')); break; }
+        const d = document.createElement('div');
+        d.innerHTML = memberRow(n).replace(' required', '');
+        const row = d.firstElementChild; box.appendChild(row); row.querySelector('input').focus(); break;
       }
       case 'set-me': state.me[t.dataset.gid] = t.dataset.mid; save(); if (t.dataset.next && t.dataset.next !== location.hash) go(t.dataset.next); else render(); break;
       case 'clear-me': delete state.me[t.dataset.gid]; save(); render(); break;
       case 'share': openShare(g, t.dataset.pid); break;
       case 'copy-link': {
         const ta = document.getElementById('share-link');
-        try { await navigator.clipboard.writeText(ta.value); toast('Odkaz zkopírován.'); }
-        catch (err) { ta.select(); document.execCommand('copy'); toast('Odkaz zkopírován.'); }
-        break;
+        try { await navigator.clipboard.writeText(ta.value); } catch (err) { ta.select(); document.execCommand('copy'); }
+        toast(L('Odkaz zkopírován.', 'Link copied.')); break;
       }
-      case 'native-share': { const v = document.getElementById('share-link').value; try { await navigator.share({ title: 'Sestavy', text: 'Vyplň, s kým bys chtěl/a:', url: v }); } catch (err) {} break; }
+      case 'native-share': { const v = document.getElementById('share-link').value; try { await navigator.share({ title: 'Sestavy', text: L('Vyplň, s kým bys chtěl/a:', 'Fill in who you’d like to be with:'), url: v }); } catch (err) {} break; }
       case 'rate': {
         const r = parse(); const gg = G(r[1]); const pp = gg.polls[r[3]]; const me = state.me[gg.id];
         const d = getDraft(pp, me); const v = Number(t.dataset.v); const bucket = t.dataset.kind === 'ind' ? d.ind : d.combos;
@@ -1474,22 +1589,21 @@ if (typeof module !== 'undefined') module.exports = Sync;
         d.ind = {}; d.combos = {};
         for (const [k2, v] of Object.entries(from.ind || {})) if (k2 === '_alone' || p.memberIds.includes(k2)) d.ind[k2] = v;
         for (const [k2, v] of Object.entries(from.combos || {})) if (k2.split('.').every(x => p.memberIds.includes(x))) d.combos[k2] = v;
-        d.importance = from.importance ?? 1; render(); toast('Předvyplněno. Zkontroluj a uprav.'); break;
+        d.importance = from.importance ?? 1; render(); toast(L('Předvyplněno. Zkontroluj a uprav.', 'Prefilled. Check and adjust.')); break;
       }
       case 'save-response': {
         const me = state.me[g.id]; const d = getDraft(p, me);
-        const ratedSomething = Object.keys(d.ind).length || Object.keys(d.combos).length;
-        if (!ratedSomething) { toast('Ohodnoť aspoň jednu sestavu nebo člověka.'); break; }
+        if (!Object.keys(d.ind).length && !Object.keys(d.combos).length) { toast(L('Ohodnoť aspoň jednu sestavu nebo člověka.', 'Rate at least one line-up or person.')); break; }
         p.responses[me] = { ...clone(d), updatedAt: Date.now() };
         delete drafts[p.id + ':' + me];
         save(g.id);
         go('#/g/' + g.id + '/p/' + p.id + '/vysledky');
         openShare(g, p.id, true); break;
       }
-      case 'choose': p.chosen = { key: t.dataset.key, at: Date.now() }; save(g.id); render(); toast('Uloženo do historie. Příští doporučení s tím počítá.'); break;
+      case 'choose': p.chosen = { key: t.dataset.key, at: Date.now() }; save(g.id); render(); toast(L('Uloženo do historie. Příští doporučení s tím počítá.', 'Saved to history. The next recommendation will take it into account.')); break;
       case 'unchoose': p.chosen = { key: null, at: Date.now() }; save(g.id); render(); break;
-      case 'delete-poll': if (confirm('Smazat anketu? Smaže se i z historie. U ostatních zmizí, až otevřou tvůj nový odkaz.')) { p.deleted = true; p.updatedAt = Date.now(); save(g.id); go('#/g/' + g.id); } break;
-      case 'delete-group': if (confirm('Odstranit skupinu z tohoto prohlížeče? Ostatním zůstane. Zpátky ji dostaneš otevřením odkazu.')) { Sync.disconnect(g.id); delete state.groups[g.id]; delete state.me[g.id]; save(); go('#/'); } break;
+      case 'delete-poll': if (confirm(L('Smazat anketu? Smaže se i z historie a u ostatních.', 'Delete this poll? It will be removed from the history and for the others too.'))) { p.deleted = true; p.updatedAt = Date.now(); save(g.id); go('#/g/' + g.id); } break;
+      case 'delete-group': if (confirm(L('Odstranit skupinu z tohoto prohlížeče? Ostatním zůstane. Zpátky ji dostaneš otevřením odkazu.', 'Remove the group from this browser? The others keep it. Open the link again to get it back.'))) { Sync.disconnect(g.id); delete state.groups[g.id]; delete state.me[g.id]; save(); go('#/'); } break;
     }
   });
 
@@ -1510,12 +1624,12 @@ if (typeof module !== 'undefined') module.exports = Sync;
         break;
       case 'new-group': {
         const names = fd.getAll('m').map(s => s.trim()).filter(Boolean);
-        if (names.length < 2) { toast('Skupina potřebuje aspoň dva lidi.'); break; }
-        if (new Set(names.map(n => n.toLowerCase())).size !== names.length) { toast('Jména se opakují. Odliš je třeba iniciálou.'); break; }
+        if (names.length < 2) { toast(L('Skupina potřebuje aspoň dva lidi.', 'A group needs at least two people.')); break; }
+        if (new Set(names.map(n => n.toLowerCase())).size !== names.length) { toast(L('Jména se opakují. Odliš je třeba iniciálou.', 'Names repeat. Tell them apart, e.g. with an initial.')); break; }
         const gid = uid('g');
         state.groups[gid] = { id: gid, name: fd.get('name').trim(), createdAt: now, updatedAt: now, polls: {},
           members: names.slice(0, 8).map((n, i) => ({ id: uid('m').slice(0, 7), name: n, color: COLORS[i % COLORS.length], updatedAt: now })) };
-        ensureSync(state.groups[gid]); save(gid); Sync.connect(gid); go('#/g/' + gid + '/nova'); toast('Skupina založena. Teď první anketa.'); break;
+        ensureSync(state.groups[gid]); save(gid); Sync.connect(gid); go('#/g/' + gid + '/nova'); toast(L('Skupina založena. Teď první anketa.', 'Group created. Now the first poll.')); break;
       }
       case 'members': {
         const g = G(f.dataset.gid); g.name = fd.get('name').trim(); g.updatedAt = now;
@@ -1527,13 +1641,13 @@ if (typeof module !== 'undefined') module.exports = Sync;
           if (g.members.length >= 8) return;
           g.members.push({ id: uid('m').slice(0, 7), name: n, color: COLORS[g.members.length % COLORS.length], updatedAt: now });
         });
-        save(g.id); go('#/g/' + g.id); toast('Uloženo.'); break;
+        save(g.id); go('#/g/' + g.id); toast(L('Uloženo.', 'Saved.')); break;
       }
       case 'poll': {
         const g = G(f.dataset.gid);
         const data = { title: fd.get('title').trim(), desc: fd.get('desc').trim(), date: fd.get('date') ? new Date(fd.get('date')).getTime() : null,
           mode: fd.get('mode'), allowAlone: fd.get('allowAlone') === 'on', updatedAt: now };
-        if (f.dataset.pid) { Object.assign(g.polls[f.dataset.pid], data); save(g.id); go('#/g/' + g.id + '/p/' + f.dataset.pid); toast('Anketa upravena.'); }
+        if (f.dataset.pid) { Object.assign(g.polls[f.dataset.pid], data); save(g.id); go('#/g/' + g.id + '/p/' + f.dataset.pid); toast(L('Anketa upravena.', 'Poll updated.')); }
         else {
           const pid = uid('p');
           g.polls[pid] = { id: pid, ...data, memberIds: activeMembers(g).map(m => m.id), createdAt: now, responses: {}, chosen: null };
@@ -1544,6 +1658,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
     }
   });
 
+  applyLang();
   for (const g of Object.values(state.groups)) { if (!g.sync && !g.demo) { ensureSync(g); } }
   save();
   onHash().then(() => { for (const gid of Object.keys(state.groups)) Sync.connect(gid); });
