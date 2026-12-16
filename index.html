@@ -482,6 +482,7 @@ const Engine = (() => {
     if (incoming.name && (incoming.updatedAt || 0) > (g.updatedAt || 0)) { g.name = incoming.name; g.updatedAt = incoming.updatedAt; }
     if (incoming.sync && (!g.sync || (incoming.sync.createdAt || 0) < (g.sync.createdAt || 0))) g.sync = { ...incoming.sync };
     g.members = g.members || [];
+    if (!g.createdAt && incoming.createdAt) g.createdAt = incoming.createdAt;
     for (const m of incoming.members || []) {
       const lm = g.members.find(x => x.id === m.id);
       if (!lm) g.members.push({ ...m });
@@ -550,7 +551,7 @@ const Sync = (() => {
   const rand = n => crypto.getRandomValues(new Uint8Array(n));
   const supported = () => typeof crypto !== 'undefined' && crypto.subtle && typeof EventSource !== 'undefined' && typeof CompressionStream !== 'undefined';
 
-  function newSync() { return { topic: 'sestavy-' + b64e(rand(15)), key: b64e(rand(32)), createdAt: Date.now() }; }
+  function newSync() { return { topic: 'sestavy-' + b64e(rand(9)), key: b64e(rand(16)), createdAt: Date.now() }; }
 
   async function importKey(k) { return crypto.subtle.importKey('raw', b64d(k), 'AES-GCM', false, ['encrypt', 'decrypt']); }
   async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
@@ -594,6 +595,13 @@ const Sync = (() => {
     let env;
     try { env = await open(S.key, body.slice(3)); } catch (e) { return; } // cizí nebo poškozená zpráva
     if (!env || !env.g || env.g.id !== gid) return;
+    if (env.u === 'need') { // někdo nový nemá data: pošli všechno, co relay nemá
+      if (hooks.hasData && hooks.hasData(gid) && !S.answering) {
+        S.answering = true;
+        setTimeout(() => { S.answering = false; flush(gid, { republish: 'all' }); }, 300 + Math.random() * 2500);
+      }
+      return;
+    }
     S.relayVer[env.u] = Math.max(S.relayVer[env.u] || 0, env.ver || 0);
     hooks.onIncoming && hooks.onIncoming(gid, env.g, env.u);
   }
@@ -620,7 +628,8 @@ const Sync = (() => {
     const S = subs[gid]; const g = hooks.getGroup(gid); if (!S || !g) return;
     const now = Date.now();
     let list = units(g).filter(u => u.ver > (S.relayVer[u.key] || 0));
-    if (republish) list = list.filter(u => u.key === 'meta' || u.ver > now - REPUBLISH_WINDOW).sort((a, b) => b.ver - a.ver).slice(0, MAX_REPUBLISH);
+    if (republish === 'all') list = list.sort((a, b) => (a.key === 'meta' ? -1 : b.key === 'meta' ? 1 : b.ver - a.ver)).slice(0, 80);
+    else if (republish) list = list.filter(u => u.key === 'meta' || u.ver > now - REPUBLISH_WINDOW).sort((a, b) => b.ver - a.ver).slice(0, MAX_REPUBLISH);
     try { for (const u of list) await publishUnit(gid, u); if (S.status !== 'live') setStatus(gid, 'live'); }
     catch (e) { setStatus(gid, 'error'); }
   }
@@ -655,11 +664,18 @@ const Sync = (() => {
       const lines = (await r.text()).split('\n').filter(Boolean);
       for (const l of lines) { try { await handleMessage(gid, JSON.parse(l)); } catch (e) {} }
       listen(gid);
+      if (hooks.hasData && !hooks.hasData(gid)) await requestFull(gid);
       await flush(gid, { republish: true });
     } catch (e) {
       setStatus(gid, 'error');
       setTimeout(() => { if (subs[gid] === S) { delete subs[gid]; connect(gid); } }, 15000);
     }
+  }
+
+  async function requestFull(gid) {
+    const S = subs[gid]; if (!S) return;
+    const sealed = await seal(S.key, { v: 1, u: 'need', ver: Date.now(), g: { id: gid } });
+    try { await fetch(`${RELAY}/${S.topic}?firebase=no`, { method: 'POST', body: 'S1:' + sealed }); } catch (e) {}
   }
 
   function disconnect(gid) { const S = subs[gid]; if (S && S.es) S.es.close(); delete subs[gid]; }
@@ -726,12 +742,33 @@ if (typeof module !== 'undefined') module.exports = Sync;
     }
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-  async function shareLink(g, pid) {
+  async function longLink(g, pid) {
     const base = location.href.split('#')[0];
     return base + '#d=' + (await encodeGroup(g)) + (pid ? '&p=' + pid : '');
   }
+  function shortLink(g, pid) {
+    const base = location.href.split('#')[0];
+    return base + '#s=' + g.id + '.' + g.sync.topic.replace(/^sestavy-/, '') + '.' + g.sync.key + (pid ? '&p=' + pid : '');
+  }
+  const shareLink = async (g, pid) => (g.sync && !g.demo ? shortLink(g, pid) : longLink(g, pid));
+
+  /* Krátký odkaz: jen skupina, kanál a klíč. Data dorazí šifrovaně od ostatních. */
+  function joinFromShort(hash) {
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const [gid, topic, key] = (params.get('s') || '').split('.');
+    if (!gid || !topic || !key) throw new Error('Odkaz je neúplný. Zkopíruj ho celý.');
+    if (!state.groups[gid]) {
+      state.groups[gid] = { id: gid, name: 'Načítám skupinu…', stub: true, members: [], polls: {}, updatedAt: 0, createdAt: 0,
+        sync: { topic: 'sestavy-' + topic, key, createdAt: 0 } };
+      save();
+    }
+    Sync.connect(gid);
+    const pid = params.get('p');
+    return '#/g/' + gid + (pid ? '/p/' + pid : '');
+  }
 
   async function importFromString(s) {
+    if (s.indexOf('#s=') >= 0) return joinFromShort(s.slice(s.indexOf('#s=')));
     const i = s.indexOf('#d=') >= 0 ? s.indexOf('#d=') + 1 : (s.startsWith('d=') ? 0 : -1);
     if (i < 0) throw new Error('V odkazu nejsou data skupiny. Zkopíruj celý odkaz včetně části za „#d=“.');
     const params = new URLSearchParams(s.slice(i));
@@ -826,7 +863,10 @@ if (typeof module !== 'undefined') module.exports = Sync;
         : `<p>Odkaz obsahuje celou skupinu a všechny odpovědi, které zná tento prohlížeč${p ? ` (${known} z ${total})` : ''}. Pošli ho do vašeho společného chatu.</p>`}
       ${g.sync ? `<p class="small muted">Stačí ho poslat jednou. Kdo ho otevře, vybere si své jméno a vyplní anketu. Odpovědi i nové ankety se pak všem objeví samy, živě. Přenáší se šifrovaně a klíč je jen v tomhle odkazu. Odkaz nikam nezveřejňuj.</p>`
         : `<p class="small muted">Kdo ho otevře, vybere si své jméno a vyplní anketu. Pak pošle zpátky svůj nový odkaz. Když otevřeš víc odkazů, aplikace odpovědi sloučí. Tahle skupina je jen místní ukázka, živě se nesynchronizuje.</p>`}
-      <textarea readonly id="share-link" aria-label="Odkaz ke sdílení">${h(link)}</textarea>
+      <textarea readonly id="share-link" aria-label="Odkaz ke sdílení" style="min-height:${g.sync && !g.demo ? 64 : 96}px">${h(link)}</textarea>
+      ${g.sync && !g.demo ? `<details class="small" style="margin-top:8px"><summary style="cursor:pointer">Záložní dlouhý odkaz s daty</summary>
+        <p class="muted" style="margin-top:6px">Krátký odkaz načte data od ostatních členů. Kdyby nikdo z nich zrovna neměl aplikaci otevřenou nebo by relay nefungoval, pošli tenhle. Obsahuje celou skupinu.</p>
+        <textarea readonly aria-label="Dlouhý odkaz s daty">${h(await longLink(g, pid))}</textarea></details>` : ''}
       <div class="actions">
         <button class="btn" data-act="copy-link">Kopírovat odkaz</button>
         ${navigator.share ? '<button class="btn ghost" data-act="native-share">Sdílet…</button>' : ''}
@@ -850,6 +890,7 @@ if (typeof module !== 'undefined') module.exports = Sync;
   document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) softRender(); }, 50));
   Sync.init({
     getGroup: gid => state.groups[gid],
+    hasData: gid => !!(state.groups[gid] && !state.groups[gid].stub && state.groups[gid].members.length),
     onStatus: (gid, st) => {
       const el = document.getElementById('sync-' + gid);
       if (el) { el.className = 'sync-pill small ' + st; el.querySelector('span').textContent = SYNC_TXT[st] || ''; }
@@ -859,7 +900,10 @@ if (typeof module !== 'undefined') module.exports = Sync;
       const before = JSON.stringify(local);
       const { group, report } = E.mergeGroup(local, partial);
       if (JSON.stringify(group) === before) return;
+      const wasStub = group.stub;
+      if (group.stub && group.members.length) delete group.stub;
       state.groups[gid] = group; save();
+      if (wasStub && !group.stub) toast('Skupina „' + group.name + '“ je načtená.');
       const me = state.me[gid];
       const who = [...new Set(report.responses)].filter(id => id !== me).map(id => memberName(group, id));
       if (who.length) toast('Nová odpověď: ' + who.join(', '));
@@ -927,6 +971,15 @@ if (typeof module !== 'undefined') module.exports = Sync;
           <button type="button" class="btn quiet sm" data-act="add-member-input">Přidat dalšího</button></div>
         <div class="actions"><button class="btn">Pokračovat</button></div>
       </form>`);
+  }
+
+  function viewLoading(g) {
+    return shell(`
+      <h1>Načítám skupinu…</h1>
+      ${syncPill(g)}
+      <div class="panel flat"><p>Data skupiny přicházejí šifrovaně od ostatních členů. Obvykle to trvá pár sekund.</p>
+      <p class="small muted">Pokud se do minuty nic neobjeví, nikdo z ostatních teď pravděpodobně nemá aplikaci otevřenou a data na relay už vypršela. Požádej o záložní dlouhý odkaz (najdou ho v okně „Poslat odkaz ostatním“), nebo to zkus později. Odkaz si zatím schovej.</p></div>
+      <div class="actions"><button class="btn danger sm" data-act="delete-group" data-gid="${g.id}">Zrušit</button></div>`);
   }
 
   function viewPickMe(g, next) {
@@ -1350,13 +1403,15 @@ if (typeof module !== 'undefined') module.exports = Sync;
     else if (r[0] === 'metoda') html = viewAbout();
     else if (r[0] === 'g' && G(r[1])) {
       const g = G(r[1]);
-      if (!r[2]) html = viewGroup(g);
+      if (g.stub) html = viewLoading(g);
+      else if (!r[2]) html = viewGroup(g);
       else if (r[2] === 'nova') html = viewNewPoll(g);
       else if (r[2] === 'clenove') html = viewMembers(g);
       else if (r[2] === 'p' && g.polls[r[3]] && !g.polls[r[3]].deleted) {
         const p = g.polls[r[3]];
         html = r[4] === 'vysledky' ? viewResults(g, p) : r[4] === 'upravit' ? viewNewPoll(g, p) : viewFill(g, p);
-      } else html = shell('<h1>Anketa nenalezena</h1><p>Možná byla smazána, nebo ji tento prohlížeč ještě nezná. Požádej o aktuální odkaz.</p><a class="btn" href="#/g/' + g.id + '">Zpět na skupinu</a>');
+      } else if (g.sync && r[2] === 'p') html = shell('<a class="crumb" href="#/g/' + g.id + '">← ' + h(g.name) + '</a><h1>Načítám anketu…</h1><p class="muted">Data přicházejí šifrovaně od ostatních. Pokud se do minuty nic neobjeví, požádej o nový odkaz.</p>');
+      else html = shell('<h1>Anketa nenalezena</h1><p>Možná byla smazána, nebo ji tento prohlížeč ještě nezná. Požádej o aktuální odkaz.</p><a class="btn" href="#/g/' + g.id + '">Zpět na skupinu</a>');
     } else html = shell('<h1>Tady nic není</h1><p>Tuto skupinu tento prohlížeč nezná. Otevři odkaz, který ti někdo poslal, nebo založ novou skupinu.</p><a class="btn" href="#/">Na úvod</a>');
     $app.innerHTML = html;
     if (focus) {
@@ -1366,6 +1421,10 @@ if (typeof module !== 'undefined') module.exports = Sync;
   }
   let lastRoute = '';
   async function onHash() {
+    if (location.hash.startsWith('#s=')) {
+      try { history.replaceState(null, '', joinFromShort(location.hash)); }
+      catch (e) { toast(e.message); history.replaceState(null, '', '#/'); }
+    }
     if (location.hash.startsWith('#d=')) {
       try { const target = await importFromString(location.hash); history.replaceState(null, '', target); }
       catch (e) { toast(e.message || 'Odkaz se nepodařilo načíst.'); history.replaceState(null, '', '#/'); }
